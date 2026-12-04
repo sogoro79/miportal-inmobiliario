@@ -15,6 +15,10 @@ const selection = z.object({
   externalIds: z.array(z.string().trim().min(1).max(200).refine(v => !/https?:\/\/|[<>&?=\u0000-\u001f]/i.test(v)))
     .min(1).max(10).refine(ids => new Set(ids).size === ids.length)
 }).strict();
+const duplicateDecision = z.object({
+  externalId: z.string().trim().min(1).max(200).refine(v => !/https?:\/\/|[<>&?=\u0000-\u001f]/i.test(v)),
+  propiedadId: id
+}).strict();
 const authorization = z.discriminatedUnion("enabled", [
   z.object({ enabled: z.literal(true), expressConsentConfirmed: z.literal(true) }).strict(),
   z.object({ enabled: z.literal(false) }).strict()
@@ -63,7 +67,7 @@ export function delegatedContext({ actorAdminId, expiresAt, userId, grant, Usuar
   };
 }
 
-export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantModel, PropiedadModel,
+export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantModel, PropiedadModel, DuplicateDecisionModel,
   ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runReader, simulationLimits, importLimits }) {
   const router = express.Router({ mergeParams: true });
   router.use(requireAdmin);
@@ -192,6 +196,31 @@ export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantMod
     await delegation.assert(source);
     res.json(await runReader.byId(result.runId, userId, delegation));
   }));
+  router.post("/runs/:runId/review-duplicate", handle(async (req, res) => {
+    if (!id.safeParse(req.params.runId).success) return res.status(400).json({ error: "Revisión no válida." });
+    const body = duplicateDecision.safeParse(req.body);
+    if (!body.success || !DuplicateDecisionModel) return res.status(400).json({ error: "Selección no válida." });
+    const { userId, source, delegation } = await permitted(req);
+    let query = ImportSyncRunModel.findOne({ _id: req.params.runId, usuarioId: userId, importSourceId: source._id,
+      feedType: "inmoweb", actorAdminId: delegation.actorAdminId, delegationId: delegation.id });
+    if (query?.select) query = query.select("+plan");
+    if (query?.lean) query = query.lean();
+    const run = await query;
+    if (!run) return res.status(404).json({ error: "Revisión no encontrada." });
+    const reviewed = await runReader.evaluate(run, userId, source, delegation,
+      { review: "duplicates", externalId: body.data.externalId });
+    const candidate = reviewed?.newReviews?.find(row => row.externalId === body.data.externalId)?.candidates
+      ?.find(row => row.candidateId === body.data.propiedadId);
+    if (!candidate) return res.status(409).json({ error: "El candidato ya no pertenece a esta revisión. Vuelve a simular." });
+    const property = await PropiedadModel.findOne({ _id: body.data.propiedadId, usuarioId: userId }).select("_id").lean();
+    if (!property) return res.status(409).json({ error: "El anuncio relacionado ya no está disponible." });
+    await delegation.assert(source);
+    await DuplicateDecisionModel.updateOne({ usuarioId: userId, importSourceId: source._id, externalId: body.data.externalId },
+      { $set: { propiedadId: property._id, reviewedBy: delegation.actorAdminId, reviewedAt: new Date(),
+        sourceIdentityHash: source.feedUrlHash, active: true } }, { upsert: true, runValidators: true });
+    res.json({ ok: true });
+  }));
+
   router.post("/import-new", ...importLimits, handle(async (req, res) => {
     const body = selection.safeParse(req.body);
     if (!body.success) return res.status(400).json({ error: "Selección no válida." });
