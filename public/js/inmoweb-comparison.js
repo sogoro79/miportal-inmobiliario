@@ -90,7 +90,10 @@
         if (row.unavailable) { append(card, "p", row.externalId + " · Revisión no disponible para este anuncio"); continue; }
         if (row.stale) { append(card, "p", row.externalId + " · Revisión desactualizada"); continue; }
         append(card, "strong", [row.reference || row.externalId, row.title].filter(Boolean).join(" · "));
-        append(card, "p", row.uncertain ? "Cambios detectados · origen sin determinar" : "Cambios detectados");
+        const onlyImages = Array.isArray(row.changes) && row.changes.length > 0 &&
+          row.changes.every(change => change.field === "imagenes");
+        append(card, "p", onlyImages ? "Cambio en imágenes" :
+          row.uncertain ? "Cambios detectados · origen sin determinar" : "Cambios detectados");
         const button = append(card, "button", "Ver diferencias");
         button.type = "button";
         const detail = document.createElement("div");

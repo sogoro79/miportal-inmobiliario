@@ -125,6 +125,32 @@ test("componente compartido abre detalle con nueva lectura y sin acciones de esc
   assert.match(text,/No accionable/);
 });
 
+test("presenta cambios solo de fotos como cambio en imágenes", async () => {
+  function element(tag){return {tag,children:[],append(child){this.children.push(child);},replaceChildren(){this.children=[];}};}
+  const window={};
+  vm.runInNewContext(fs.readFileSync(new URL("../public/js/inmoweb-comparison.js",import.meta.url),"utf8"),
+    {window,document:{createElement:element},setTimeout(){}});
+  const until = new Date(Date.now()+120000).toISOString();
+  const dto = {
+    ...run,
+    snapshotExpiresAt: until,
+    expiresAt: until,
+    comparisons: [{
+      externalId: "CH140",
+      reference: "CH140",
+      title: "HOUSE IN EL PUERTO",
+      uncertain: true,
+      changes: [{ field: "imagenes", local: { kind: "value", value: 21 }, crm: { kind: "value", value: 22 } }]
+    }]
+  };
+  const output=element("div");
+  window.renderInmowebComparisons(output,dto,async()=>dto);
+  function flatten(node){return [node,...node.children.flatMap(flatten)];}
+  const text=flatten(output).map(n=>n.textContent).join(" ");
+  assert.match(text,/Cambio en imágenes/);
+  assert.doesNotMatch(text,/origen sin determinar/);
+});
+
 test("no se reconstruye una revisión legacy ni se comparan dos coincidencias ambiguas", async () => {
   const legacy = {...run, plan: run.plan.map(({expectedContentRevision, ...entry}) => entry)};
   assert.deepEqual(await readInmowebComparisons(legacy,snapshot,find([property])),[{externalId:"0001",unavailable:true}]);
