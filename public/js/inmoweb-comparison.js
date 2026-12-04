@@ -21,7 +21,7 @@
     parent.append(node);
     return node;
   }
-  window.renderInmowebNewReview = (output, run, externalId, reload) => {
+  window.renderInmowebNewReview = (output, run, externalId, reload, markDuplicate) => {
     const box = document.createElement("div");
     output.append(box);
     const detail = document.createElement("div");
@@ -64,6 +64,21 @@
               append(detail, "p", "Score interno: " + candidate.score);
               append(detail, "p", "Coincidencias: " + candidate.evidence.join("; "));
               append(detail, "p", "Contradicciones: " + (candidate.contradictions.join("; ") || "Ninguna detectada en los datos comparables."));
+              if (typeof markDuplicate === "function" && candidate.candidateId) {
+                const mark = append(detail, "button", "Marcar como duplicado revisado");
+                mark.type = "button";
+                mark.onclick = async () => {
+                  mark.disabled = true;
+                  try {
+                    await markDuplicate(candidate);
+                    detail.replaceChildren();
+                    append(detail, "p", "Duplicado revisado guardado. Vuelve a simular para separarlo de los anuncios nuevos.");
+                  } catch {
+                    mark.disabled = false;
+                    append(detail, "p", "No se pudo guardar la revisión. Vuelve a simular y comprueba el candidato.");
+                  }
+                };
+              }
             }
           }
         } catch { unavailable(); }
