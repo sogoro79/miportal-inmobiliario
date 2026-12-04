@@ -16,7 +16,7 @@ const sameSource = (run, source, owner) => source?.activo === true && source.fee
 
 // Presentation only: never fetches a feed or acquires a lock, and never writes.
 // Import NEW remains the final authority for live ownership/plan/capacity/conflicts.
-export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, providerSnapshots,
+export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, DuplicateDecisionModel, providerSnapshots,
   now = () => new Date(), env = process.env }) {
   async function sourceFor(owner) {
     let query = ImportSourceModel.findOne({ usuarioId: owner, activo: true });
@@ -42,6 +42,33 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
         if (!receivedNewSnapshotValid(evidence.snapshot) || snapshotDigest(evidence.snapshot) !== run.snapshotDigest ||
             new Date(evidence.expiresAt).getTime() < +now()) throw new Error("Unavailable review");
       } catch { evidence = undefined; blocked = blocked || SNAPSHOT_REQUIRED; }
+    }
+    if (evidence && DuplicateDecisionModel) {
+      let decisions = DuplicateDecisionModel.find({ usuarioId: owner, importSourceId: source._id, active: true,
+        sourceIdentityHash: source.feedUrlHash });
+      if (decisions?.lean) decisions = decisions.lean();
+      decisions = await decisions;
+      const propertyIds = [...new Set((decisions || []).map(row => String(row.propiedadId))
+        .filter(value => /^[a-fA-F0-9]{24}$/.test(value)))];
+      let properties = [];
+      if (propertyIds.length) {
+        let query = PropiedadModel.find({ _id: { $in: propertyIds }, usuarioId: owner });
+        if (query?.select) query = query.select("_id");
+        if (query?.lean) query = query.lean();
+        properties = await query;
+      }
+      const validIds = new Set(properties.map(p => String(p._id)));
+      const reviewed = new Set((decisions || []).filter(row => validIds.has(String(row.propiedadId)))
+        .map(row => row.externalId));
+      for (const row of dto.results) {
+        if (row.type === "NEW" && reviewed.has(row.externalId)) {
+          row.type = "REVIEWED_DUPLICATE";
+          row.importNewEligible = false;
+          row.importNewBlockCode = "INMOWEB_DUPLICATE_REVIEWED";
+        }
+      }
+      dto.duplicateReviewedCount = dto.results.filter(row => row.type === "REVIEWED_DUPLICATE").length;
+      dto.newCount = dto.results.filter(row => row.type === "NEW").length;
     }
     if (evidence) {
       // An optional comparison read must not prevent the independent NEW workflow.
