@@ -11,6 +11,7 @@ import Propiedad from "../models/Propiedad.js";
 import Usuario from "../models/Usuario.js";
 import ImportSource from "../models/ImportSource.js";
 import ImportSyncRun from "../models/ImportSyncRun.js";
+import InmowebDuplicateDecision from "../models/InmowebDuplicateDecision.js";
 import { createSelectedImporter, feedHash, validateImportProperty, ImportError } from "../utils/import/selectedImport.js";
 import { requireAuth } from "../middleware/auth.js";
 import { securityRateLimits } from "../utils/security.js";
@@ -85,6 +86,7 @@ export function createCrmImportRouter({
   ImportSourceModel = ImportSource,
   ImportSyncRunModel = ImportSyncRun,
   ProviderSnapshotModel = ProviderSnapshot,
+  DuplicateDecisionModel = InmowebDuplicateDecision,
   simulateSync,
   enrollSync,
   applySync,
@@ -116,8 +118,8 @@ export function createCrmImportRouter({
   const runEnrollment = enrollSync || createSyncEnroller({ ImportSourceModel, PropiedadModel, fetchXml: fetchFeedXml });
   const runApply = applySync || createSyncApplier({ ImportSourceModel, ImportSyncRunModel, PropiedadModel, fetchXml: fetchFeedXml });
   const runNewImport = importNewSync || createSyncNewImporter({ ImportSourceModel, ImportSyncRunModel,
-    PropiedadModel, UsuarioModel, fetchXml: fetchFeedXml, providerSnapshots, env });
-  const runReader = createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, providerSnapshots, env,
+    PropiedadModel, UsuarioModel, DuplicateDecisionModel, fetchXml: fetchFeedXml, providerSnapshots, env });
+  const runReader = createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, DuplicateDecisionModel, providerSnapshots, env,
     now: () => new Date(feedAccessNow()) });
   const sourceManager = syncSourceManager || createSyncSourceManager({ ImportSourceModel, PropiedadModel, env });
   const runMissingHide = hideMissingSync || createMissingHider({ ImportSourceModel, ImportSyncRunModel,
@@ -126,7 +128,7 @@ export function createCrmImportRouter({
     PropiedadModel, UsuarioModel, fetchXml: fetchFeedXml });
 
   router.use("/admin/users/:userId", createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantModel,
-    PropiedadModel, ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runReader,
+    PropiedadModel, DuplicateDecisionModel, ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runReader,
     simulationLimits: [userRateLimitMiddleware, rateLimitMiddleware],
     importLimits: [newImportUserRateLimitMiddleware, newImportRateLimitMiddleware] }));
 
