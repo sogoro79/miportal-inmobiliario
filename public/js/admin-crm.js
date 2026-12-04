@@ -97,7 +97,21 @@
       }
       label.append(document.createTextNode(row.externalId + (row.importNewEligible ? "" : " · No habilitado para importación")));
       output.append(label);
-      if (run.feedType === "inmoweb") window.renderInmowebNewReview?.(output, run, row.externalId, review => api("runs/" + run.runId + (review ? "?" + new URLSearchParams(review) : "")));
+      if (run.feedType === "inmoweb") window.renderInmowebNewReview?.(output, run, row.externalId,
+        review => api("runs/" + run.runId + (review ? "?" + new URLSearchParams(review) : "")),
+        candidate => api("runs/" + run.runId + "/review-duplicate", "POST",
+          { externalId: row.externalId, propiedadId: candidate.candidateId }));
+    }
+    const reviewedDuplicates = run.results.filter(row => row.type === "REVIEWED_DUPLICATE");
+    if (reviewedDuplicates.length) {
+      const reviewedHeading = document.createElement("h4");
+      reviewedHeading.textContent = "Duplicados revisados";
+      output.append(reviewedHeading);
+      for (const row of reviewedDuplicates) {
+        const reviewed = document.createElement("p");
+        reviewed.textContent = row.externalId + " · Ya revisado como duplicado de un anuncio existente";
+        output.append(reviewed);
+      }
     }
     if (run.newImport) {
       const receipt = document.createElement("p");
