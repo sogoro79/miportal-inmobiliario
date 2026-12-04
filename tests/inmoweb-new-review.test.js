@@ -242,3 +242,32 @@ test("NEW UI uses dedicated 30-minute review deadline without extending import e
   time+=1000;await button.onclick();assert.equal(reads,1);
   assert.match(flatten(root).map(n=>n.textContent).join(' '),/Revisión no disponible. Vuelve a simular./);
 });
+
+
+test("reviewed duplicate is separated from NEW without changing the property", async () => {
+  const h = setup(), propertyId = "507f1f77bcf86cd799439095";
+  const before = structuredClone(h.properties);
+  h.options.DuplicateDecisionModel = {
+    find(filter) {
+      assert.deepEqual(filter, { usuarioId: owner, importSourceId: sourceId, active: true,
+        sourceIdentityHash: h.source.feedUrlHash });
+      return q([{ externalId: data.externalId, propiedadId: propertyId }]);
+    }
+  };
+  h.options.PropiedadModel = {
+    find(filter) {
+      if (filter?._id?.$in) return q([{ _id: propertyId, usuarioId: owner }]);
+      if (filter?.usuarioId === owner) return q(h.properties);
+      return q([]);
+    }
+  };
+  const dto = await createInmowebRunReader(h.options).evaluate(h.run, owner, h.source);
+  assert.equal(dto.results[0].type, "REVIEWED_DUPLICATE");
+  assert.equal(dto.results[0].importNewEligible, false);
+  assert.equal(dto.results[0].importNewBlockCode, "INMOWEB_DUPLICATE_REVIEWED");
+  assert.equal(dto.duplicateReviewedCount, 1);
+  assert.equal(dto.newCount, 0);
+  assert.equal(dto.newImportEligible, false);
+  assert.equal(dto.newImportBlockedReason, "INMOWEB_DUPLICATE_REVIEWED");
+  assert.deepEqual(h.properties, before);
+});
