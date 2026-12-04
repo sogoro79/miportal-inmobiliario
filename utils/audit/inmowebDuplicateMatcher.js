@@ -113,6 +113,7 @@ export function duplicateCandidates(incoming, existing, sourceId, onInvalid = ()
   }).filter(match => match.rank > 0)
     .sort((a, b) => b.rank - a.rank || b.points - a.points || a.candidate._id.localeCompare(b.candidate._id))
     .slice(0, 3).map(match => ({
+      candidateId: match.candidate._id,
       reference: match.reference, title: match.title, score: match.points,
       evidence: match.reasons.filter(reason => !["discrepancia de ubicación u operación", "precio distinto"].includes(reason)),
       contradictions: match.contradictions
