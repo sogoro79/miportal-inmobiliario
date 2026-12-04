@@ -26,7 +26,7 @@ const sameSelection = (a, b) => Array.isArray(a) && isDeepStrictEqual([...a].sor
 export const safeNewFailureCode = error => NEW_IMPORT_FAILURE_CODES.has(error?.code) ? error.code : "SYNC_NEW_FAILED";
 
 export function createSyncNewImporter({ PropiedadModel = Propiedad, UsuarioModel = Usuario, ImportSourceModel = ImportSource,
-  ImportSyncRunModel = ImportSyncRun, ReconciliationModel = ImportReconciliation,
+  ImportSyncRunModel = ImportSyncRun, ReconciliationModel = ImportReconciliation, DuplicateDecisionModel = null,
   fetchXml = fetchFeedXml, providerSnapshots, importSelected, env = process.env, now = () => new Date(), budgetFactory = createBatchBudget } = {}) {
   const runImport = importSelected || createSelectedImporter({ PropiedadModel, UsuarioModel, ImportSourceModel, ReconciliationModel, now, env });
   return async ({ usuarioId, runId, externalIds, delegation }) => {
@@ -76,6 +76,12 @@ export function createSyncNewImporter({ PropiedadModel = Propiedad, UsuarioModel
       const source = await budget.run(() => ImportSourceModel.findOne({ _id: initial.importSourceId, usuarioId, activo: true }));
       if (!source) throw newImportError("SYNC_SOURCE_NOT_FOUND", 404);
       if ((initial.feedType || "generic_xml") !== source.feedType) throw newImportError("SYNC_NEW_SOURCE_CHANGED");
+      if (source.feedType === "inmoweb" && DuplicateDecisionModel) {
+        let reviewed = DuplicateDecisionModel.findOne({ usuarioId, importSourceId: source._id, active: true,
+          sourceIdentityHash: source.feedUrlHash, externalId: { $in: selected } });
+        if (reviewed?.lean) reviewed = reviewed.lean();
+        if (await budget.run(() => reviewed)) throw newImportError("SYNC_NEW_SELECTION_INVALID", 400);
+      }
       if (delegation) await budget.run(() => delegation.assert(source));
       assertInmowebNewSelectionAllowed(source.feedType, selected, env, delegation);
       if (initial.sourceIdentityHash !== source.feedUrlHash) throw newImportError("SYNC_NEW_SOURCE_CHANGED");
