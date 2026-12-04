@@ -86,7 +86,7 @@ export function createCrmImportRouter({
   ImportSourceModel = ImportSource,
   ImportSyncRunModel = ImportSyncRun,
   ProviderSnapshotModel = ProviderSnapshot,
-  DuplicateDecisionModel = InmowebDuplicateDecision,
+  DuplicateDecisionModel = null,
   simulateSync,
   enrollSync,
   applySync,
@@ -425,4 +425,4 @@ export function createCrmImportRouter({
   return router;
 }
 
-export default createCrmImportRouter();
+export default createCrmImportRouter({ DuplicateDecisionModel: InmowebDuplicateDecision });
