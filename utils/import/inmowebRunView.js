@@ -137,7 +137,9 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
       row.importNewBlockCode = reason || null;
     }
     dto.newImportEligible = !blocked && dto.results.some(row => row.type === "NEW" && row.importNewEligible);
-    dto.newImportBlockedReason = dto.newImportEligible ? null : blocked || "INMOWEB_NEW_EXTERNAL_ID_NOT_ALLOWED";
+    dto.newImportBlockedReason = dto.newImportEligible ? null : blocked ||
+      (dto.duplicateReviewedCount && !dto.results.some(row => row.type === "NEW")
+        ? "INMOWEB_DUPLICATE_REVIEWED" : "INMOWEB_NEW_EXTERNAL_ID_NOT_ALLOWED");
     return dto;
   }
   return {
