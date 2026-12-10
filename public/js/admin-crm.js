@@ -70,7 +70,9 @@
   function render(run) {
     const output = el("Results"); output.replaceChildren();
     renderNew(run, output);
-    if (run.feedType === "inmoweb") window.renderInmowebComparisons(output, run, () => api("runs/" + run.runId));
+    if (run.feedType === "inmoweb") window.renderInmowebComparisons(output, run,
+      () => api("runs/" + run.runId),
+      change => api("runs/" + run.runId + "/apply-change", "POST", change));
   }
   function renderNew(run, output) {
     const summary = document.createElement("p");
