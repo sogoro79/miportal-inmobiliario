@@ -15,6 +15,11 @@ const selection = z.object({
   externalIds: z.array(z.string().trim().min(1).max(200).refine(v => !/https?:\/\/|[<>&?=\u0000-\u001f]/i.test(v)))
     .min(1).max(10).refine(ids => new Set(ids).size === ids.length)
 }).strict();
+const applyChange = z.object({
+  externalId: z.string().trim().min(1).max(200).refine(v => !/https?:\/\/|[<>&?=\u0000-\u001f]/i.test(v)),
+  field: z.enum(["precio", "titulo", "habitaciones", "banos", "superficie", "garaje", "piscina", "terraza"]),
+  expectedContentRevision: z.number().int().min(0)
+}).strict();
 const duplicateDecision = z.object({
   externalId: z.string().trim().min(1).max(200).refine(v => !/https?:\/\/|[<>&?=\u0000-\u001f]/i.test(v)),
   propiedadId: id
@@ -68,7 +73,7 @@ export function delegatedContext({ actorAdminId, expiresAt, userId, grant, Usuar
 }
 
 export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantModel, PropiedadModel, DuplicateDecisionModel,
-  ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runReader, simulationLimits, importLimits }) {
+  ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runInmowebChange, runReader, simulationLimits, importLimits }) {
   const router = express.Router({ mergeParams: true });
   router.use(requireAdmin);
   router.use((req, res, next) => {
@@ -219,6 +224,16 @@ export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantMod
       { $set: { propiedadId: property._id, reviewedBy: delegation.actorAdminId, reviewedAt: new Date(),
         sourceIdentityHash: source.feedUrlHash, active: true } }, { upsert: true, runValidators: true });
     res.json({ ok: true });
+  }));
+
+  router.post("/runs/:runId/apply-change", handle(async (req, res) => {
+    if (!id.safeParse(req.params.runId).success) return res.status(400).json({ error: "Revisión no válida." });
+    const body = applyChange.safeParse(req.body);
+    if (!body.success || typeof runInmowebChange !== "function") return res.status(400).json({ error: "Cambio no válido." });
+    const { userId, source, delegation } = await permitted(req);
+    const result = await runInmowebChange({ usuarioId: userId, runId: req.params.runId, ...body.data, delegation });
+    await delegation.assert(source);
+    res.json(result);
   }));
 
   router.post("/import-new", ...importLimits, handle(async (req, res) => {
