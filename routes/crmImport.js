@@ -2,6 +2,7 @@ import { parseNewReviewQuery } from "../utils/import/inmowebNewReview.js";
 import { createAdminCrmRouter } from "./adminCrm.js";
 import CrmDelegation from "../models/CrmDelegation.js";
 import { createInmowebRunReader } from "../utils/import/inmowebRunView.js";
+import { createInmowebChangeApplier } from "../utils/import/inmowebApplyChange.js";
 import ProviderSnapshot from "../models/ProviderSnapshot.js";
 import { createProviderSnapshots, SNAPSHOT_REQUIRED, SNAPSHOT_MESSAGE } from "../utils/import/providerSnapshots.js";
 import { INMOWEB_UNAVAILABLE, INMOWEB_UNAVAILABLE_MESSAGE } from "../utils/import/inmowebAvailability.js";
@@ -91,6 +92,7 @@ export function createCrmImportRouter({
   enrollSync,
   applySync,
   importNewSync,
+  applyInmowebChange,
   hideMissingSync,
   restoreReappearedSync,
   restoreRateLimitMiddleware = securityRateLimits.crmSyncApply,
@@ -119,6 +121,9 @@ export function createCrmImportRouter({
   const runApply = applySync || createSyncApplier({ ImportSourceModel, ImportSyncRunModel, PropiedadModel, fetchXml: fetchFeedXml });
   const runNewImport = importNewSync || createSyncNewImporter({ ImportSourceModel, ImportSyncRunModel,
     PropiedadModel, UsuarioModel, DuplicateDecisionModel, fetchXml: fetchFeedXml, providerSnapshots, env });
+  const runInmowebChange = applyInmowebChange || createInmowebChangeApplier({
+    PropiedadModel, ImportSourceModel, ImportSyncRunModel, providerSnapshots, now: () => new Date(feedAccessNow())
+  });
   const runReader = createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, DuplicateDecisionModel, providerSnapshots, env,
     now: () => new Date(feedAccessNow()) });
   const sourceManager = syncSourceManager || createSyncSourceManager({ ImportSourceModel, PropiedadModel, env });
@@ -128,7 +133,7 @@ export function createCrmImportRouter({
     PropiedadModel, UsuarioModel, fetchXml: fetchFeedXml });
 
   router.use("/admin/users/:userId", createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantModel,
-    PropiedadModel, DuplicateDecisionModel, ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runReader,
+    PropiedadModel, DuplicateDecisionModel, ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runInmowebChange, runReader,
     simulationLimits: [userRateLimitMiddleware, rateLimitMiddleware],
     importLimits: [newImportUserRateLimitMiddleware, newImportRateLimitMiddleware] }));
 
