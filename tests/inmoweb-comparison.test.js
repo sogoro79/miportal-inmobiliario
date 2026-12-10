@@ -12,6 +12,7 @@ import { randomBytes } from "node:crypto";
 import { createSyncApplier } from "../utils/import/syncApply.js";
 import { createMissingHider } from "../utils/import/syncHideMissing.js";
 import { createReappearedRestorer } from "../utils/import/syncRestoreReappeared.js";
+import { createInmowebChangeApplier } from "../utils/import/inmowebApplyChange.js";
 
 const xml = fs.readFileSync(new URL("./fixtures/crm/inmoweb-synthetic.xml", import.meta.url), "utf8");
 const snapshot = buildFeedSnapshot(xml, { feedType: "inmoweb" });
@@ -230,4 +231,45 @@ test("fotos solo comparan recuentos fiables", () => {
   input.warnings.push("INMOWEB_IMAGE_URL_REJECTED");
   assert.deepEqual(compareInmowebProperty({...record.data,imagenes:[]},input).changes,[]);
   assert.deepEqual(compareInmowebProperty({...record.data,imagenes:["a","b"]},record).changes,[]);
+});
+
+
+test("aplica un único campo InmoWeb permitido con CAS y deja fotos/descripción fuera", async () => {
+  const local = { ...property, _id: "507f1f77bcf86cd799439095", precio: 1, contentRevision: 5 };
+  const writes = [];
+  const query = value => ({ select(){return this;}, lean: async()=>value });
+  const PropiedadModel = {
+    findOne(){ return query(local); },
+    async updateOne(filter, update) {
+      writes.push({filter,update});
+      assert.equal(filter.contentRevision,5);
+      assert.equal(update.$set.precio,210000);
+      assert.equal(update.$inc.contentRevision,1);
+      return { matchedCount: 1 };
+    }
+  };
+  const ImportSourceModel = { findOne: async()=>source };
+  const ImportSyncRunModel = { findOne(){ return query({...run, plan:[{...run.plan[0], propiedadId: local._id, expectedContentRevision:5}]}); } };
+  const providerSnapshots = { async readPersisted(){ return { snapshot, expiresAt:new Date(Date.now()+60000) }; } };
+  const apply = createInmowebChangeApplier({PropiedadModel,ImportSourceModel,ImportSyncRunModel,providerSnapshots});
+  const result = await apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field:"precio",expectedContentRevision:5});
+  assert.equal(result.code,"INMOWEB_CHANGE_APPLIED");
+  assert.equal(writes.length,1);
+  for (const field of ["imagenes","descripcion"]) {
+    await assert.rejects(apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field,expectedContentRevision:5}),
+      {code:"INMOWEB_CHANGE_SELECTION_INVALID"});
+  }
+});
+
+test("rechaza cambio InmoWeb si la propiedad cambió después de la revisión", async () => {
+  const local = { ...property, _id:"507f1f77bcf86cd799439095", precio:1, contentRevision:6 };
+  const query = value => ({ select(){return this;}, lean: async()=>value });
+  const apply = createInmowebChangeApplier({
+    PropiedadModel:{findOne(){return query(local);}},
+    ImportSourceModel:{findOne:async()=>source},
+    ImportSyncRunModel:{findOne(){return query({...run,plan:[{...run.plan[0],propiedadId:local._id,expectedContentRevision:5}]});}},
+    providerSnapshots:{async readPersisted(){return {snapshot,expiresAt:new Date(Date.now()+60000)};}}
+  });
+  await assert.rejects(apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field:"precio",expectedContentRevision:5}),
+    {code:"INMOWEB_CHANGE_PROPERTY_CHANGED"});
 });
