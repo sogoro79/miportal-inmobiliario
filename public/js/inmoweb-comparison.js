@@ -88,7 +88,7 @@
     box.append(detail);
     if (Date.now() < expires) setTimeout(unavailable, Math.max(0, expires - Date.now() + 1));
   };
-  window.renderInmowebComparisons = (output, run, reload) => {
+  window.renderInmowebComparisons = (output, run, reload, applyChange) => {
     const section = document.createElement("section");
     output.append(section);
     append(section, "h4", "Actualizados · para revisar");
@@ -126,11 +126,28 @@
               append(card, "p", row.externalId + " · Revisión desactualizada");
               return;
             }
+            const allowed = new Set(["precio", "titulo", "habitaciones", "banos", "superficie", "garaje", "piscina", "terraza"]);
             for (const { field, local, crm } of fresh.changes) {
               let value = "HomeClick24: " + format(local, field) + " · CRM: " + format(crm, field);
               if (field === "descripcion" && local.kind === "text" && crm.kind === "text") value = "Modificada";
               if (field === "imagenes") value = format(local, field) + " publicadas · " + format(crm, field) + " recibidas del CRM";
               append(detail, "p", labels[field] + ": " + value);
+              if (allowed.has(field) && typeof applyChange === "function" && Number.isSafeInteger(fresh.expectedContentRevision ?? row.expectedContentRevision)) {
+                const apply = append(detail, "button", "Aplicar " + labels[field]);
+                apply.type = "button";
+                apply.onclick = async () => {
+                  apply.disabled = true;
+                  try {
+                    const revision = fresh.expectedContentRevision ?? row.expectedContentRevision;
+                    await applyChange({ externalId: row.externalId, field, expectedContentRevision: revision });
+                    detail.replaceChildren();
+                    append(detail, "p", "Cambio aplicado. Vuelve a simular antes de aplicar otro cambio.");
+                  } catch {
+                    apply.disabled = false;
+                    append(detail, "p", "No se pudo aplicar el cambio. Vuelve a simular y revisa de nuevo.");
+                  }
+                };
+              }
             }
           } catch { unavailable(); }
           finally { button.disabled = false; }
