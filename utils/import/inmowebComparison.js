@@ -84,7 +84,8 @@ export async function readInmowebComparisons(run, snapshot, PropiedadModel) {
       continue;
     }
     const diff = compareInmowebProperty(p, records[0]);
-    if (diff.changes.length) rows.push({ externalId: entry.externalId, ...diff });
+    if (diff.changes.length) rows.push({ externalId: entry.externalId,
+      expectedContentRevision: entry.expectedContentRevision, ...diff });
   }
   return rows;
 }
