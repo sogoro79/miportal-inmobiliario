@@ -145,3 +145,30 @@ for (const terminal of ["completed", "failed", "indeterminate"]) {
     if (terminal === "completed") assert.ok(get("Results").children.some(el => el.textContent.includes("Anuncios importados: 10")));
   });
 }
+
+
+test("empty CRM review hides empty NEW heading and consult button", async () => {
+  const elements = new Map();
+  const document = { getElementById(id) {
+    if (!elements.has(id)) elements.set(id, element("div"));
+    return elements.get(id);
+  }, createElement: element, createTextNode: text => Object.assign(element("text"), { textContent: text }) };
+  const get = key => document.getElementById("crmDelegated" + key);
+  const until = new Date(Date.now() + 60000).toISOString();
+  const responses = {
+    source: { nombre: "Titular ficticio", provider: "inmoweb", sourceConfigured: true, active: true, authorized: true,
+      grantActive: true, planActive: true, plan: "vip", available: null, feedUrlMasked: "https://example.test/..." },
+    simulate: { runId: "run", feedType: "inmoweb", snapshotCount: 32, newCount: 0, duplicateReviewedCount: 6,
+      newImportEligible: false, newImportBlockedReason: "INMOWEB_DUPLICATE_REVIEWED", expiresAt: until,
+      snapshotExpiresAt: until, comparisons: [], results: [{ type: "REVIEWED_DUPLICATE", externalId: "DUP-1" }] }
+  };
+  const context = vm.createContext({ window: { renderInmowebComparisons() {} }, document, adminToken: "admin-test-token", Date,
+    fetch: async path => ({ ok: true, json: async () => responses[path.endsWith("/source") ? "source" : "simulate"] }) });
+  vm.runInContext(script, context);
+  await context.window.abrirCrmDelegado("target");
+  await get("Simulate").onclick();
+  const rows = get("Results").children;
+  assert.ok(rows.some(el => el.textContent === "No hay anuncios nuevos para importar en esta revisión."));
+  assert.equal(rows.some(el => el.textContent === "Nuevos"), false);
+  assert.equal(rows.some(el => el.textContent === "Consultar estado"), false);
+});
