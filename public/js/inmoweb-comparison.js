@@ -90,6 +90,7 @@
   };
   window.renderInmowebComparisons = (output, run, reload, applyChange) => {
     const section = document.createElement("section");
+    section.className = "crm-results-section";
     output.append(section);
     append(section, "h4", "Actualizados · para revisar");
     const rows = document.createElement("div");
@@ -101,6 +102,7 @@
       if (!run.comparisons.length) append(rows, "p", "Sin diferencias verificables en esta revisión.");
       for (const row of run.comparisons) {
         const card = document.createElement("article");
+        card.className = "crm-review-card";
         rows.append(card);
         if (row.unavailable) { append(card, "p", row.externalId + " · Revisión no disponible para este anuncio"); continue; }
         if (row.stale) { append(card, "p", row.externalId + " · Revisión desactualizada"); continue; }
