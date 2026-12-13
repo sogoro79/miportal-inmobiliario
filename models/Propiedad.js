@@ -39,6 +39,8 @@ const PropiedadSchema = new mongoose.Schema({
   habitaciones: { type: Number, validate: value => value == null || Number.isSafeInteger(value) && value >= 0 },
   habitacionesEstado: { type: String, enum: BEDROOM_STATES },
   imagenes:      { type: [String], default: [] },
+  crmImageFingerprints: { type: [String], default: undefined, select: false },
+  crmImageFingerprintVersion: { type: Number, default: undefined, select: false },
   lat:           { type: Number },
   lng:           { type: Number },
 
