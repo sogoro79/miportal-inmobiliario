@@ -15,6 +15,7 @@ import { fetchImportImage } from "./imageFetcher.js";
 import { maskFeedUrl, parseAndValidateFeedUrl } from "./feedSecurity.js";
 import { assertInmowebNewSelectionAllowed } from "./inmowebPolicy.js";
 import { evaluateInmowebNewEligibility } from "./inmowebNewEligibility.js";
+import { inmowebImageFingerprints, INMOWEB_IMAGE_FINGERPRINT_VERSION } from "./inmowebImageBaseline.js";
 
 export class ImportError extends Error {
   constructor(message, status = 400, code) {
@@ -210,7 +211,11 @@ export function createSelectedImporter({
             const date = now();
             const created = await persist({ usuarioId, body: validation.data, propertyId, budget: propertyBudget,
               ...(analyzed.feedType === "inmoweb" ? { sourceFeedType: "inmoweb" } : {}),
-              imagenes: images.map(image => image.url), extra: { ...identity(externalId), visiblePublicamente: true, importedAt: date, lastImportedAt: date },
+              imagenes: images.map(image => image.url), extra: { ...identity(externalId), visiblePublicamente: true, importedAt: date, lastImportedAt: date,
+                ...(analyzed.feedType === "inmoweb" ? {
+                  crmImageFingerprints: inmowebImageFingerprints(photosToImport.slice(0, images.length)),
+                  crmImageFingerprintVersion: INMOWEB_IMAGE_FINGERPRINT_VERSION
+                } : {}) },
               ...(internalContext ? { transactionHooks: {
                 before: session => internalContext.beforePersist(session, externalId),
                 after: (session, property) => internalContext.afterPersist(session, {
