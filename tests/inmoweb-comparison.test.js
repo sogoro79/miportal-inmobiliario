@@ -358,3 +358,45 @@ test("descripción con contenido redactado se muestra para revisión pero no pue
   await assert.rejects(apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field:"descripcion",expectedContentRevision:5}),
     {code:"INMOWEB_CHANGE_DESCRIPTION_REDACTED"});
 });
+
+
+test("cambio de operación InmoWeb ajusta también la periodicidad de forma coherente", async () => {
+  const operationSnapshot = structuredClone(snapshot);
+  operationSnapshot.properties[0].data.tipoOperacion = "alquiler";
+  operationSnapshot.properties[0].data.periodicidadPrecio = "desconocida";
+  const local = { ...property, tipoOperacion: "venta", periodicidadPrecio: null, contentRevision: 5 };
+  const query = value => ({ select(){return this;}, lean: async()=>value });
+  const writes = [];
+  const apply = createInmowebChangeApplier({
+    PropiedadModel: {
+      findOne(){ return query(local); },
+      async updateOne(filter, update) {
+        writes.push({filter,update});
+        assert.equal(update.$set.tipoOperacion, "alquiler");
+        assert.equal(update.$set.periodicidadPrecio, "desconocida");
+        return { matchedCount: 1 };
+      }
+    },
+    ImportSourceModel:{findOne:async()=>source},
+    ImportSyncRunModel:{findOne(){return query({...run, snapshotDigest:snapshotDigest(operationSnapshot),
+      plan:[{...run.plan[0], propiedadId: local._id, expectedContentRevision:5}]});}},
+    providerSnapshots:{async readPersisted(){return {snapshot:operationSnapshot,expiresAt:new Date(Date.now()+60000)};}}
+  });
+  const result = await apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field:"tipoOperacion",expectedContentRevision:5});
+  assert.equal(result.code,"INMOWEB_CHANGE_APPLIED");
+  assert.equal(writes.length,1);
+});
+
+test("campos delicados de ubicación y tipo no se aplican automáticamente", async () => {
+  const query = value => ({ select(){return this;}, lean: async()=>value });
+  const apply = createInmowebChangeApplier({
+    PropiedadModel:{findOne(){return query({...property,contentRevision:5});}},
+    ImportSourceModel:{findOne:async()=>source},
+    ImportSyncRunModel:{findOne(){return query({...run,plan:[{...run.plan[0],propiedadId:property._id,expectedContentRevision:5}]});}},
+    providerSnapshots:{async readPersisted(){return {snapshot,expiresAt:new Date(Date.now()+60000)};}}
+  });
+  for (const field of ["localidad","provincia","tipoInmueble"]) {
+    await assert.rejects(apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field,expectedContentRevision:5}),
+      {code:"INMOWEB_CHANGE_SELECTION_INVALID"});
+  }
+});
