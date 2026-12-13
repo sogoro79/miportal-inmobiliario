@@ -88,11 +88,16 @@ export async function readInmowebComparisons(run, snapshot, PropiedadModel) {
       continue;
     }
     const diff = compareInmowebProperty(p, records[0]);
-    const imageChange = diff.changes.some(change => change.field === "imagenes")
+    const imageChange = Array.isArray(records[0].data.imagenes)
       ? compareInmowebImageBaseline(p, records[0].data.imagenes) : null;
+    if (imageChange?.available && (imageChange.added || imageChange.removed || imageChange.reordered) &&
+        !diff.changes.some(change => change.field === "imagenes")) {
+      diff.changes.push({ field: "imagenes",
+        local: cell(p.imagenes, "imagenes"), crm: cell(records[0].data.imagenes, "imagenes") });
+    }
     if (diff.changes.length) rows.push({ externalId: entry.externalId,
       expectedContentRevision: entry.expectedContentRevision,
-      ...(imageChange ? { imageChange } : {}), ...diff });
+      ...(imageChange && diff.changes.some(change => change.field === "imagenes") ? { imageChange } : {}), ...diff });
   }
   return rows;
 }
