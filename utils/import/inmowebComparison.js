@@ -63,10 +63,13 @@ export async function readInmowebComparisons(run, snapshot, PropiedadModel) {
   const entries = run.plan.filter(e => e.propiedadId && !["INVALID", "MISSING"].includes(e.type));
   if (!entries.length) return [];
   const comparable = entries.filter(e => Number.isFinite(e.expectedContentRevision));
-  const properties = comparable.length ? await PropiedadModel.find({
+  let propertyQuery = comparable.length ? PropiedadModel.find({
     usuarioId: run.usuarioId, importSourceId: run.importSourceId,
     source: "crm", externalId: { $in: comparable.map(e => e.externalId) }
-  }).lean() : [];
+  }) : null;
+  if (propertyQuery?.select) propertyQuery = propertyQuery.select("+crmImageFingerprints +crmImageFingerprintVersion");
+  if (propertyQuery?.lean) propertyQuery = propertyQuery.lean();
+  const properties = propertyQuery ? await propertyQuery : [];
   const rows = [];
   for (const entry of entries) {
     if (!Number.isFinite(entry.expectedContentRevision)) {
