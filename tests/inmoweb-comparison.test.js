@@ -42,7 +42,11 @@ test("compara valores fiables, excluye periodicidad derivada y solo cuenta las f
   assert.equal(fields.precio.crm.value, 210000);
   assert.equal(fields.imagenes.crm.value, 2);
   assert.equal(fields.descripcion.crm.kind, "text");
-  assert.doesNotMatch(JSON.stringify(dto), /https?:|Descripción privada|Datos inventados/);
+  assert.equal(fields.descripcion.local.value, "Descripción privada anterior");
+  assert.equal(fields.descripcion.crm.value, "Datos inventados exclusivamente para tests.");
+  assert.equal(fields.descripcion.local.redacted, false);
+  assert.equal(fields.descripcion.crm.redacted, false);
+  assert.doesNotMatch(JSON.stringify(dto), /https?:|token=|Bearer /);
   assert.deepEqual(compareInmowebProperty({ ...record.data, imagenes: ["host-A","host-B"] }, record).changes, []);
 });
 
@@ -210,7 +214,7 @@ test("preserva cero y números explícitos", () => {
 });
 test("descripción vacía suministrada se distingue de ausencia y null", () => {
   const input = structuredClone(record); input.data.descripcion = "";
-  assert.deepEqual(compareInmowebProperty(record.data,input).changes[0].crm,{kind:"value",value:""});
+  assert.deepEqual(compareInmowebProperty(record.data,input).changes[0].crm,{kind:"text",value:"",redacted:false});
   input.reviewAbsent.push("descripcion");
   assert.deepEqual(compareInmowebProperty(record.data,input).changes,[]);
 });
