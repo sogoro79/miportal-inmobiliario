@@ -176,8 +176,19 @@
       if (run.comparisons.length) setTimeout(unavailable, Math.max(0, expires - Date.now() + 1));
     }
     append(section, "h4", "Desaparecidos");
-    append(section, "p", "No evaluable: esta fuente no garantiza el envío del catálogo completo.");
+    append(section, "p", "No evaluable: InmoWeb no garantiza el envío del catálogo completo. HomeClick24 no ocultará ningún anuncio por no aparecer en una consulta.");
     append(section, "h4", "Reaparecidos");
-    append(section, "p", "No accionable en esta revisión.");
+    const reappeared = Array.isArray(run.results) ? run.results.filter(row => row.type === "REAPPEARED") : [];
+    if (!reappeared.length) {
+      append(section, "p", "Sin señales de reaparecidos en esta revisión.");
+    } else {
+      append(section, "p", "Señales detectadas solo para revisión. HomeClick24 no restaurará anuncios automáticamente.");
+      for (const row of reappeared) {
+        const fields = Array.isArray(row.changedFields) && row.changedFields.length
+          ? " · Cambios: " + row.changedFields.map(field => labels[field] || field).join(", ")
+          : "";
+        append(section, "p", row.externalId + fields + " · No accionable automáticamente");
+      }
+    }
   };
 })();
