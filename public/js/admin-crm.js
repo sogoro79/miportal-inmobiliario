@@ -93,6 +93,7 @@
       summary.append(card);
     }
     output.append(summary);
+    const newRows = run.results.filter(row => row.type === "NEW");
     if (run.newImportBlockedReason && !run.newImport) {
       const reason = document.createElement("p");
       const explanations = {
@@ -100,12 +101,19 @@
         INMOWEB_NEW_EXTERNAL_ID_NOT_ALLOWED: "Ninguna referencia está habilitada para importación.",
         INMOWEB_FRESH_SNAPSHOT_REQUIRED: "La revisión ha caducado o ya no está disponible."
       };
-      reason.textContent = explanations[run.newImportBlockedReason] || "Esta revisión no permite importar.";
+      reason.textContent = newRows.length === 0
+        ? "No hay anuncios nuevos para importar en esta revisión."
+        : explanations[run.newImportBlockedReason] || "Esta revisión no permite importar.";
       output.append(reason);
     }
-    const heading = document.createElement("h4"); heading.className = "crm-section-title"; heading.textContent = "Nuevos"; output.append(heading);
+    if (newRows.length) {
+      const heading = document.createElement("h4");
+      heading.className = "crm-section-title";
+      heading.textContent = "Nuevos";
+      output.append(heading);
+    }
     const selection = [];
-    for (const row of run.results.filter(row => row.type === "NEW")) {
+    for (const row of newRows) {
       const label = document.createElement("label");
       label.style.display = "block";
       if (run.newImportEligible && row.importNewEligible && source.planActive && source.available !== 0) {
@@ -146,14 +154,18 @@
         output.append(detail);
       }
     }
-    const consult = document.createElement("button"); consult.className = "crm-btn crm-btn-secondary"; consult.textContent = "Consultar estado";
     async function consultRun() {
       const current = await api("runs/" + run.runId);
       render(current);
       el("Status").textContent = importStatus(current.newImport);
     }
-    consult.onclick = () => action(consultRun, "No se pudo leer el estado de la importación. Vuelve a consultar.");
-    output.append(consult);
+    if (run.newImport) {
+      const consult = document.createElement("button");
+      consult.className = "crm-btn crm-btn-secondary";
+      consult.textContent = "Consultar estado";
+      consult.onclick = () => action(consultRun, "No se pudo leer el estado de la importación. Vuelve a consultar.");
+      output.append(consult);
+    }
     if (!selection.length) return;
     const button = document.createElement("button"); button.className = "crm-btn crm-btn-primary"; button.textContent = "Importar seleccionados";
     button.onclick = () => action(async () => {
