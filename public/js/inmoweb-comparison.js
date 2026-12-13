@@ -130,7 +130,19 @@
             for (const { field, local, crm } of fresh.changes) {
               let value = "HomeClick24: " + format(local, field) + " · CRM: " + format(crm, field);
               if (field === "descripcion" && local.kind === "text" && crm.kind === "text") value = "Modificada";
-              if (field === "imagenes") value = format(local, field) + " publicadas · " + format(crm, field) + " recibidas del CRM";
+              if (field === "imagenes") {
+                value = format(local, field) + " publicadas · " + format(crm, field) + " recibidas del CRM";
+                const info = fresh.imageChange;
+                if (info?.available) {
+                  const parts = [];
+                  if (info.added) parts.push(info.added + " añadida" + (info.added === 1 ? "" : "s"));
+                  if (info.removed) parts.push(info.removed + " retirada" + (info.removed === 1 ? "" : "s"));
+                  if (info.reordered) parts.push("orden modificado");
+                  value += " · " + (parts.length ? parts.join(" · ") : "sin cambios identificables en la lista original");
+                } else {
+                  value += " · Sin referencia histórica para identificar qué foto cambió";
+                }
+              }
               append(detail, "p", labels[field] + ": " + value);
               if (allowed.has(field) && typeof applyChange === "function" && Number.isSafeInteger(fresh.expectedContentRevision ?? row.expectedContentRevision)) {
                 const apply = append(detail, "button", "Aplicar " + labels[field]);
