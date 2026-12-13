@@ -148,6 +148,7 @@ export function createSelectedImporter({
             continue;
           }
           const images = [];
+          const successfulPhotoUrls = [];
           const warnings = [];
           let attemptedImages = 0;
           let skippedImages = 0;
@@ -191,6 +192,7 @@ export function createSelectedImporter({
                       }, $addToSet: { publicIds: image.publicId } }, { upsert: true }).catch(() => {});
                     }
                   } }));
+                  successfulPhotoUrls.push(url);
                 }
                 catch (error) {
                   skippedImages += 1;
@@ -213,7 +215,7 @@ export function createSelectedImporter({
               ...(analyzed.feedType === "inmoweb" ? { sourceFeedType: "inmoweb" } : {}),
               imagenes: images.map(image => image.url), extra: { ...identity(externalId), visiblePublicamente: true, importedAt: date, lastImportedAt: date,
                 ...(analyzed.feedType === "inmoweb" ? {
-                  crmImageFingerprints: inmowebImageFingerprints(photosToImport.slice(0, images.length)),
+                  crmImageFingerprints: inmowebImageFingerprints(successfulPhotoUrls),
                   crmImageFingerprintVersion: INMOWEB_IMAGE_FINGERPRINT_VERSION
                 } : {}) },
               ...(internalContext ? { transactionHooks: {
