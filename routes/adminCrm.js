@@ -17,7 +17,7 @@ const selection = z.object({
 }).strict();
 const applyChange = z.object({
   externalId: z.string().trim().min(1).max(200).refine(v => !/https?:\/\/|[<>&?=\u0000-\u001f]/i.test(v)),
-  field: z.enum(["precio", "titulo", "habitaciones", "banos", "superficie", "garaje", "piscina", "terraza"]),
+  field: z.enum(["precio", "titulo", "descripcion", "habitaciones", "banos", "superficie", "garaje", "piscina", "terraza"]),
   expectedContentRevision: z.number().int().min(0)
 }).strict();
 const duplicateDecision = z.object({
