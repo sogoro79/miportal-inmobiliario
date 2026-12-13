@@ -1,10 +1,10 @@
-import { compareInmowebProperty } from "./inmowebComparison.js";
+import { compareInmowebProperty, reviewableDescription } from "./inmowebComparison.js";
 import { receivedNewSnapshotValid, matchesDelegatedRun } from "./inmowebPolicy.js";
 import { snapshotDigest, runVersions } from "./syncPlan.js";
 import { applyBedroomEdit } from "../bedrooms.js";
 
 export const INMOWEB_MANUAL_APPLY_FIELDS = Object.freeze([
-  "precio", "titulo", "habitaciones", "banos", "superficie", "garaje", "piscina", "terraza"
+  "precio", "titulo", "descripcion", "habitaciones", "banos", "superficie", "garaje", "piscina", "terraza"
 ]);
 
 const fieldSet = new Set(INMOWEB_MANUAL_APPLY_FIELDS);
@@ -65,6 +65,9 @@ export function createInmowebChangeApplier({ PropiedadModel, ImportSourceModel, 
 
     const comparison = compareInmowebProperty(property, records[0]);
     if (!comparison.changes.some(change => change.field === field)) fail("INMOWEB_CHANGE_NOT_AVAILABLE");
+    if (field === "descripcion" && reviewableDescription(records[0].data.descripcion).redacted) {
+      fail("INMOWEB_CHANGE_DESCRIPTION_REDACTED", 409);
+    }
 
     const value = records[0].data[field];
     const changed = { [field]: value };
