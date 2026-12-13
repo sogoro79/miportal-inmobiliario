@@ -256,7 +256,7 @@ test("aplica un único campo InmoWeb permitido con CAS y deja fotos/descripción
   const result = await apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field:"precio",expectedContentRevision:5});
   assert.equal(result.code,"INMOWEB_CHANGE_APPLIED");
   assert.equal(writes.length,1);
-  for (const field of ["imagenes","descripcion"]) {
+  for (const field of ["imagenes"]) {
     await assert.rejects(apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field,expectedContentRevision:5}),
       {code:"INMOWEB_CHANGE_SELECTION_INVALID"});
   }
@@ -311,4 +311,46 @@ test("sin baseline histórica de fotos solo informa recuento y no inventa qué i
   const rows = await readInmowebComparisons(run, snapshot, find([local]));
   assert.equal(rows[0].imageChange.available, false);
   assert.equal(rows[0].changes.find(change => change.field === "imagenes").crm.value, 2);
+});
+
+
+test("descripción InmoWeb limpia puede aplicarse después de revisarla", async () => {
+  const cleanSnapshot = structuredClone(snapshot);
+  cleanSnapshot.properties[0].data.descripcion = "Descripción nueva limpia para revisión.";
+  const local = { ...property, descripcion: "Descripción anterior.", contentRevision: 5 };
+  const query = value => ({ select(){return this;}, lean: async()=>value });
+  const writes = [];
+  const apply = createInmowebChangeApplier({
+    PropiedadModel: {
+      findOne(){ return query(local); },
+      async updateOne(filter, update) {
+        writes.push({ filter, update });
+        assert.equal(update.$set.descripcion, "Descripción nueva limpia para revisión.");
+        return { matchedCount: 1 };
+      }
+    },
+    ImportSourceModel:{findOne:async()=>source},
+    ImportSyncRunModel:{findOne(){return query({...run, snapshotDigest: snapshotDigest(cleanSnapshot),
+      plan:[{...run.plan[0], propiedadId: local._id, expectedContentRevision:5}]});}},
+    providerSnapshots:{async readPersisted(){return {snapshot:cleanSnapshot,expiresAt:new Date(Date.now()+60000)};}}
+  });
+  const result = await apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field:"descripcion",expectedContentRevision:5});
+  assert.equal(result.code,"INMOWEB_CHANGE_APPLIED");
+  assert.equal(writes.length,1);
+});
+
+test("descripción con contenido redactado se muestra para revisión pero no puede aplicarse", async () => {
+  const redactedSnapshot = structuredClone(snapshot);
+  redactedSnapshot.properties[0].data.descripcion = "Visita https://example.test/?token=privado para más información";
+  const local = { ...property, descripcion: "Descripción anterior.", contentRevision: 5 };
+  const query = value => ({ select(){return this;}, lean: async()=>value });
+  const apply = createInmowebChangeApplier({
+    PropiedadModel:{findOne(){return query(local);}},
+    ImportSourceModel:{findOne:async()=>source},
+    ImportSyncRunModel:{findOne(){return query({...run, snapshotDigest: snapshotDigest(redactedSnapshot),
+      plan:[{...run.plan[0], propiedadId: local._id, expectedContentRevision:5}]});}},
+    providerSnapshots:{async readPersisted(){return {snapshot:redactedSnapshot,expiresAt:new Date(Date.now()+60000)};}}
+  });
+  await assert.rejects(apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field:"descripcion",expectedContentRevision:5}),
+    {code:"INMOWEB_CHANGE_DESCRIPTION_REDACTED"});
 });
