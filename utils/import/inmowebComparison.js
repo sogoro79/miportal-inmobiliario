@@ -6,17 +6,27 @@ const fields = ["precio", "titulo", "descripcion", "habitaciones", "banos", "sup
   "localidad", "provincia", "tipoOperacion", "tipoInmueble", "garaje", "piscina", "terraza",
   "periodicidadPrecio", "imagenes"];
 
-function shortText(value) {
-  return String(value || "").replace(/<[^>]*>/g, "").replace(/(?:https?:\/\/|www\.)\S+|\S+[?&=]\S+|\S+@\S+/gi, "[omitido]")
-    .replace(/\bBearer\s+\S+|\b(?:token|api[_-]?key|password|secret)\s*:\s*\S+/gi, "[omitido]")
-    .replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 120);
+function safeText(value, maxLength = 120) {
+  const raw = String(value || "").replace(/<[^>]*>/g, "").replace(/[\u0000-\u001f]/g, " ").trim();
+  const scrubbed = raw.replace(/(?:https?:\/\/|www\.)\S+|\S+[?&=]\S+|\S+@\S+/gi, "[omitido]")
+    .replace(/\bBearer\s+\S+|\b(?:token|api[_-]?key|password|secret)\s*:\s*\S+/gi, "[omitido]");
+  return { value: scrubbed.slice(0, maxLength), redacted: scrubbed !== raw || scrubbed.length > maxLength };
+}
+function shortText(value) { return safeText(value, 120).value; }
+
+export function reviewableDescription(value) {
+  if (typeof value !== "string") return { value: "", redacted: true };
+  return safeText(value, 5000);
 }
 
 function cell(value, field, derived = false) {
   if (value === undefined) return { kind: "absent" };
   if (value === null) return { kind: "null", derived };
   if (value === "" || value === "desconocida") return { kind: "unknown", derived };
-  if (field === "descripcion") return { kind: "text" };
+  if (field === "descripcion") {
+    const reviewed = reviewableDescription(value);
+    return { kind: "text", value: reviewed.value, redacted: reviewed.redacted };
+  }
   if (field === "imagenes") return Array.isArray(value) ? { kind: "value", value: value.length } : { kind: "unknown" };
   if (typeof value === "string") return { kind: derived ? "derived" : "value", value: shortText(value) };
   if (typeof value === "boolean" || Number.isFinite(value)) return { kind: "value", value };
@@ -53,7 +63,7 @@ export function compareInmowebProperty(property, record) {
     if (field === "imagenes" && Array.isArray(local) && Array.isArray(incoming) && local.length === incoming.length) continue;
     if (normalize(local) === normalize(incoming)) continue;
     changes.push({ field, local: cell(local, field), crm: field === "descripcion" && normalize(incoming) === ""
-      ? { kind: "value", value: "" } : cell(incoming, field) });
+      ? { kind: "text", value: "", redacted: false } : cell(incoming, field) });
   }
   return { changes, uncertain: !baselineValid(property) || hasOverrides(property), title: shortText(property.titulo),
     reference: shortText(property.referencia) };
