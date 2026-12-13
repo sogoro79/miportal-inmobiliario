@@ -75,8 +75,23 @@
       change => api("runs/" + run.runId + "/apply-change", "POST", change));
   }
   function renderNew(run, output) {
-    const summary = document.createElement("p");
-    summary.textContent = `${run.snapshotCount} encontrados · ${run.newCount} nuevos.`;
+    const summary = document.createElement("div");
+    summary.className = "crm-run-summary";
+    for (const [value, label] of [
+      [run.snapshotCount ?? 0, "Encontrados"],
+      [run.newCount ?? 0, "Nuevos"],
+      [run.duplicateReviewedCount ?? 0, "Duplicados revisados"],
+      [Array.isArray(run.comparisons) ? run.comparisons.length : 0, "Para revisar"]
+    ]) {
+      const card = document.createElement("div");
+      card.className = "crm-run-summary-card";
+      const strong = document.createElement("strong");
+      strong.textContent = String(value);
+      const span = document.createElement("span");
+      span.textContent = label;
+      card.append(strong, span);
+      summary.append(card);
+    }
     output.append(summary);
     if (run.newImportBlockedReason && !run.newImport) {
       const reason = document.createElement("p");
@@ -88,7 +103,7 @@
       reason.textContent = explanations[run.newImportBlockedReason] || "Esta revisión no permite importar.";
       output.append(reason);
     }
-    const heading = document.createElement("h4"); heading.textContent = "Nuevos"; output.append(heading);
+    const heading = document.createElement("h4"); heading.className = "crm-section-title"; heading.textContent = "Nuevos"; output.append(heading);
     const selection = [];
     for (const row of run.results.filter(row => row.type === "NEW")) {
       const label = document.createElement("label");
@@ -107,10 +122,12 @@
     const reviewedDuplicates = run.results.filter(row => row.type === "REVIEWED_DUPLICATE");
     if (reviewedDuplicates.length) {
       const reviewedHeading = document.createElement("h4");
+      reviewedHeading.className = "crm-section-title";
       reviewedHeading.textContent = "Duplicados revisados";
       output.append(reviewedHeading);
       for (const row of reviewedDuplicates) {
         const reviewed = document.createElement("p");
+        reviewed.className = "crm-muted-row";
         reviewed.textContent = row.externalId + " · Ya revisado como duplicado de un anuncio existente";
         output.append(reviewed);
       }
@@ -129,7 +146,7 @@
         output.append(detail);
       }
     }
-    const consult = document.createElement("button"); consult.textContent = "Consultar estado";
+    const consult = document.createElement("button"); consult.className = "crm-btn crm-btn-secondary"; consult.textContent = "Consultar estado";
     async function consultRun() {
       const current = await api("runs/" + run.runId);
       render(current);
@@ -138,7 +155,7 @@
     consult.onclick = () => action(consultRun, "No se pudo leer el estado de la importación. Vuelve a consultar.");
     output.append(consult);
     if (!selection.length) return;
-    const button = document.createElement("button"); button.textContent = "Importar seleccionados";
+    const button = document.createElement("button"); button.className = "crm-btn crm-btn-primary"; button.textContent = "Importar seleccionados";
     button.onclick = () => action(async () => {
       const ids = selection.filter(input => input.checked).map(input => input.value);
       if (!ids.length || ids.length > 10 || (source.available != null && ids.length > source.available)) {
