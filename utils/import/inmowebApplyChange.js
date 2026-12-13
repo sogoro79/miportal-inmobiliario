@@ -4,7 +4,7 @@ import { snapshotDigest, runVersions } from "./syncPlan.js";
 import { applyBedroomEdit } from "../bedrooms.js";
 
 export const INMOWEB_MANUAL_APPLY_FIELDS = Object.freeze([
-  "precio", "titulo", "descripcion", "habitaciones", "banos", "superficie", "garaje", "piscina", "terraza"
+  "precio", "titulo", "descripcion", "habitaciones", "banos", "superficie", "tipoOperacion", "garaje", "piscina", "terraza"
 ]);
 
 const fieldSet = new Set(INMOWEB_MANUAL_APPLY_FIELDS);
@@ -71,6 +71,9 @@ export function createInmowebChangeApplier({ PropiedadModel, ImportSourceModel, 
 
     const value = records[0].data[field];
     const changed = { [field]: value };
+    if (field === "tipoOperacion") {
+      changed.periodicidadPrecio = value === "alquiler" ? (records[0].data.periodicidadPrecio || "desconocida") : null;
+    }
     if (field === "habitaciones") {
       const edited = { ...property };
       applyBedroomEdit(edited, changed);
