@@ -126,7 +126,7 @@
               append(card, "p", row.externalId + " · Revisión desactualizada");
               return;
             }
-            const allowed = new Set(["precio", "titulo", "descripcion", "habitaciones", "banos", "superficie", "garaje", "piscina", "terraza"]);
+            const allowed = new Set(["precio", "titulo", "descripcion", "habitaciones", "banos", "superficie", "tipoOperacion", "garaje", "piscina", "terraza"]);
             for (const { field, local, crm } of fresh.changes) {
               let value = "HomeClick24: " + format(local, field) + " · CRM: " + format(crm, field);
               if (field === "descripcion" && local.kind === "text" && crm.kind === "text") {
@@ -145,6 +145,9 @@
                 } else {
                   value += " · Sin referencia histórica para identificar qué foto cambió";
                 }
+              }
+              if (["localidad", "provincia", "tipoInmueble"].includes(field)) {
+                value += " · Cambio delicado: revisar manualmente";
               }
               append(detail, "p", labels[field] + ": " + value);
               const descriptionReviewable = field !== "descripcion" || !(local.redacted || crm.redacted);
