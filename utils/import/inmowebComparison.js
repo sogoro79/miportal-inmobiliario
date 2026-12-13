@@ -1,5 +1,6 @@
 // Values returned here are for presentation only. Never use them as an apply payload.
 import { baselineValid, hasOverrides } from "./syncBaseline.js";
+import { compareInmowebImageBaseline } from "./inmowebImageBaseline.js";
 
 const fields = ["precio", "titulo", "descripcion", "habitaciones", "banos", "superficie",
   "localidad", "provincia", "tipoOperacion", "tipoInmueble", "garaje", "piscina", "terraza",
@@ -84,8 +85,11 @@ export async function readInmowebComparisons(run, snapshot, PropiedadModel) {
       continue;
     }
     const diff = compareInmowebProperty(p, records[0]);
+    const imageChange = diff.changes.some(change => change.field === "imagenes")
+      ? compareInmowebImageBaseline(p, records[0].data.imagenes) : null;
     if (diff.changes.length) rows.push({ externalId: entry.externalId,
-      expectedContentRevision: entry.expectedContentRevision, ...diff });
+      expectedContentRevision: entry.expectedContentRevision,
+      ...(imageChange ? { imageChange } : {}), ...diff });
   }
   return rows;
 }
