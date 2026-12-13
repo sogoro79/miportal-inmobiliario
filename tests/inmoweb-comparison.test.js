@@ -13,6 +13,7 @@ import { createSyncApplier } from "../utils/import/syncApply.js";
 import { createMissingHider } from "../utils/import/syncHideMissing.js";
 import { createReappearedRestorer } from "../utils/import/syncRestoreReappeared.js";
 import { createInmowebChangeApplier } from "../utils/import/inmowebApplyChange.js";
+import { inmowebImageFingerprints, INMOWEB_IMAGE_FINGERPRINT_VERSION } from "../utils/import/inmowebImageBaseline.js";
 
 const xml = fs.readFileSync(new URL("./fixtures/crm/inmoweb-synthetic.xml", import.meta.url), "utf8");
 const snapshot = buildFeedSnapshot(xml, { feedType: "inmoweb" });
@@ -272,4 +273,42 @@ test("rechaza cambio InmoWeb si la propiedad cambió después de la revisión", 
   });
   await assert.rejects(apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field:"precio",expectedContentRevision:5}),
     {code:"INMOWEB_CHANGE_PROPERTY_CHANGED"});
+});
+
+
+test("baseline de imágenes InmoWeb identifica añadidas, retiradas y reordenadas sin exponer URLs", async () => {
+  const local = {
+    ...property,
+    imagenes: ["cloud-a", "cloud-b"],
+    crmImageFingerprints: inmowebImageFingerprints(record.data.imagenes),
+    crmImageFingerprintVersion: INMOWEB_IMAGE_FINGERPRINT_VERSION
+  };
+  const same = await readInmowebComparisons(run, snapshot, find([local]));
+  assert.equal(same.some(row => row.changes?.some(change => change.field === "imagenes")), false);
+
+  const replacedSnapshot = structuredClone(snapshot);
+  replacedSnapshot.properties[0].data.imagenes = [
+    record.data.imagenes[0],
+    "https://images.example.test/replacement.jpg"
+  ];
+  const replaced = await readInmowebComparisons(run, replacedSnapshot, find([local]));
+  assert.equal(replaced[0].imageChange.available, true);
+  assert.equal(replaced[0].imageChange.added, 1);
+  assert.equal(replaced[0].imageChange.removed, 1);
+  assert.equal(replaced[0].imageChange.reordered, false);
+  assert.doesNotMatch(JSON.stringify(replaced), /replacement\.jpg|images\.example\.test/);
+
+  const reorderedSnapshot = structuredClone(snapshot);
+  reorderedSnapshot.properties[0].data.imagenes = [...record.data.imagenes].reverse();
+  const reordered = await readInmowebComparisons(run, reorderedSnapshot, find([local]));
+  assert.equal(reordered[0].imageChange.added, 0);
+  assert.equal(reordered[0].imageChange.removed, 0);
+  assert.equal(reordered[0].imageChange.reordered, true);
+});
+
+test("sin baseline histórica de fotos solo informa recuento y no inventa qué imagen cambió", async () => {
+  const local = { ...property, imagenes: ["cloud-a"] };
+  const rows = await readInmowebComparisons(run, snapshot, find([local]));
+  assert.equal(rows[0].imageChange.available, false);
+  assert.equal(rows[0].changes.find(change => change.field === "imagenes").crm.value, 2);
 });
