@@ -126,10 +126,13 @@
               append(card, "p", row.externalId + " · Revisión desactualizada");
               return;
             }
-            const allowed = new Set(["precio", "titulo", "habitaciones", "banos", "superficie", "garaje", "piscina", "terraza"]);
+            const allowed = new Set(["precio", "titulo", "descripcion", "habitaciones", "banos", "superficie", "garaje", "piscina", "terraza"]);
             for (const { field, local, crm } of fresh.changes) {
               let value = "HomeClick24: " + format(local, field) + " · CRM: " + format(crm, field);
-              if (field === "descripcion" && local.kind === "text" && crm.kind === "text") value = "Modificada";
+              if (field === "descripcion" && local.kind === "text" && crm.kind === "text") {
+                value = "HomeClick24: " + (local.value || "(vacía)") + " · CRM: " + (crm.value || "(vacía)") +
+                  ((local.redacted || crm.redacted) ? " · Parte del contenido no puede mostrarse íntegramente" : "");
+              }
               if (field === "imagenes") {
                 value = format(local, field) + " publicadas · " + format(crm, field) + " recibidas del CRM";
                 const info = fresh.imageChange;
@@ -144,7 +147,9 @@
                 }
               }
               append(detail, "p", labels[field] + ": " + value);
-              if (allowed.has(field) && typeof applyChange === "function" && Number.isSafeInteger(fresh.expectedContentRevision ?? row.expectedContentRevision)) {
+              const descriptionReviewable = field !== "descripcion" || !(local.redacted || crm.redacted);
+              if (allowed.has(field) && descriptionReviewable && typeof applyChange === "function" &&
+                  Number.isSafeInteger(fresh.expectedContentRevision ?? row.expectedContentRevision)) {
                 const apply = append(detail, "button", "Aplicar " + labels[field]);
                 apply.type = "button";
                 apply.onclick = async () => {
