@@ -127,8 +127,8 @@ test("componente compartido abre detalle con nueva lectura y sin acciones de esc
   const text=flatten(output).map(n=>n.textContent).join(" ");
   assert.match(text,/origen sin determinar/);
   assert.match(text,/HomeClick24:.*CRM:/);
-  assert.match(text,/No evaluable/);
-  assert.match(text,/No accionable/);
+  assert.match(text,/no ocultará ningún anuncio/i);
+  assert.match(text,/Sin señales de reaparecidos/);
 });
 
 test("presenta cambios solo de fotos como cambio en imágenes", async () => {
@@ -399,4 +399,28 @@ test("campos delicados de ubicación y tipo no se aplican automáticamente", asy
     await assert.rejects(apply({usuarioId:run.usuarioId,runId:run._id,externalId:"0001",field,expectedContentRevision:5}),
       {code:"INMOWEB_CHANGE_SELECTION_INVALID"});
   }
+});
+
+
+test("reaparecidos InmoWeb se muestran solo como señal informativa", async () => {
+  function element(tag){return {tag,children:[],append(child){this.children.push(child);},replaceChildren(){this.children=[];}};}
+  const window={};
+  vm.runInNewContext(fs.readFileSync(new URL("../public/js/inmoweb-comparison.js",import.meta.url),"utf8"),
+    {window,document:{createElement:element},setTimeout(){}});
+  const until = new Date(Date.now()+120000).toISOString();
+  const dto = {
+    ...run,
+    snapshotExpiresAt: until,
+    expiresAt: until,
+    comparisons: [],
+    results: [{ externalId:"CH999", type:"REAPPEARED", changedFields:["precio","titulo"], restoreEligible:false }]
+  };
+  const output=element("div");
+  window.renderInmowebComparisons(output,dto,async()=>dto);
+  function flatten(node){return [node,...node.children.flatMap(flatten)];}
+  const text=flatten(output).map(n=>n.textContent).join(" ");
+  assert.match(text,/CH999/);
+  assert.match(text,/Precio, Título/);
+  assert.match(text,/no restaurará anuncios automáticamente/i);
+  assert.equal(flatten(output).filter(n=>n.tag==="button").length,0);
 });
