@@ -1,7 +1,7 @@
 import { escapeEmailHtml, renderEmailTemplate } from "./email.js";
 
 export const NEW_YEAR_2027_SUBJECT = "¡Feliz Año Nuevo 2027 de parte de HomeClick24!";
-export const NEW_YEAR_2027_IMAGE = "https://www.homeclick24.com/img/promociones/ano-nuevo-2027.gif";
+export const NEW_YEAR_2027_IMAGE = "https://www.homeclick24.com/img/promociones/ano-nuevo-2027-brindis.gif";
 
 export function buildNewYear2027Greeting(nombre = "") {
   const firstName = String(nombre ?? "").trim().split(/\s+/)[0];
@@ -12,7 +12,7 @@ export function buildNewYear2027Greeting(nombre = "") {
         <p style="font-family:Georgia,serif;color:#f3d996;font-size:42px;font-weight:bold;line-height:48px;margin:0;">2027</p>
         <p style="font-family:Arial,sans-serif;color:#ffffff;font-size:20px;font-weight:bold;line-height:27px;margin:8px 0 0;">Un año lleno de puertas por abrir.</p>
       </td></tr>
-      <tr><td><img src="${NEW_YEAR_2027_IMAGE}" alt="Una vivienda iluminada y destellos dorados para celebrar el nuevo año" width="560" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:0 0 12px 12px;"></td></tr>
+      <tr><td><img src="${NEW_YEAR_2027_IMAGE}" alt="Brindis con copas, confeti dorado y llaves de un nuevo hogar" width="560" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:0 0 12px 12px;"></td></tr>
     </table>
     <p style="margin:0 0 14px;font-weight:700;">${greeting}</p>
     <p style="margin:0 0 14px;">Cada nuevo año abre la puerta a nuevas oportunidades, nuevos proyectos y nuevos hogares.</p>
