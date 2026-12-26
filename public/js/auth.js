@@ -91,6 +91,11 @@ async function login() {
 
   localStorage.setItem("token", token);
   localStorage.setItem("usuario", JSON.stringify(data.usuario));
+  // Solo un inicio de sesión correcto habilita un nuevo aviso.
+  try {
+    if (data.usuario?._id) sessionStorage.setItem("hc24:comunicaciones:login", String(data.usuario._id));
+    else sessionStorage.removeItem("hc24:comunicaciones:login");
+  } catch {}
 
   mostrarMensaje("✅ Sesión iniciada. Redirigiendo...", "green");
   const destino = window.HomeClickLaunchPlan?.launchPlanLoginRedirectTarget

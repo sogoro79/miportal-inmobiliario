@@ -315,6 +315,15 @@ document.addEventListener("DOMContentLoaded", () => {
   userToggle.textContent = nombreUsuarioInicial;
   refrescarUsuarioCabecera();
 
+  // El aviso se carga solo en la pestaña que acaba de iniciar sesión.
+  try {
+    if (token && sessionStorage.getItem("hc24:comunicaciones:login") === String(usuario._id)) {
+      const script = document.createElement("script");
+      script.src = "/js/communication-login-notice.js?v=1";
+      document.head.appendChild(script);
+    }
+  } catch {}
+
   userToggle.addEventListener("click", (e) => {
     e.stopPropagation();
     userMenu.classList.toggle("open");
@@ -342,6 +351,7 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     localStorage.removeItem("usuario");
     localStorage.removeItem("token");
+    try { sessionStorage.removeItem("hc24:comunicaciones:login"); } catch {}
     location.href = "/";
   });
 

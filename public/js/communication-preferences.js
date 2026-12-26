@@ -9,6 +9,13 @@
   let saved = null;
   let version = null;
   let busy = true;
+  let receivedNoticeUpdate = false;
+  window.addEventListener("hc24:communication-preference-changed", event => {
+    receivedNoticeUpdate = true;
+    showPreference(event.detail);
+    busy = false;
+    refreshControls();
+  });
   function refreshControls() {
     radios.forEach(radio => { radio.disabled = busy; });
     const checked = radios.find(radio => radio.checked);
@@ -53,10 +60,12 @@
     }
   });
   request("GET").then(data => {
+    if (receivedNoticeUpdate) return;
     showPreference(data);
     busy = false;
     refreshControls();
   }).catch(() => {
+    if (receivedNoticeUpdate) return;
     status.textContent = "No se pudo cargar tu preferencia. Recarga la página para intentarlo de nuevo.";
   });
 })();

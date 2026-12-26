@@ -111,7 +111,8 @@ router.get("/me", requireAuth, async (req, res) => {
 
 const communicationSchema = z.object({
   aceptaComunicaciones: z.boolean(),
-  comunicacionesVersion: z.enum(COMMUNICATION_CONSENT_VERSIONS).optional()
+  comunicacionesVersion: z.enum(COMMUNICATION_CONSENT_VERSIONS).optional(),
+  origen: z.enum(["perfil", "aviso_login"]).optional()
 }).strict();
 
 router.get("/me/comunicaciones", requireAuth, async (req, res) => {
@@ -130,7 +131,7 @@ router.patch("/me/comunicaciones", requireAuth, validateBody(communicationSchema
   try {
     const usuario = await Usuario.findOneAndUpdate(
       { _id: req.user.id, activo: { $ne: false } },
-      { $set: communicationPreference(req.body.aceptaComunicaciones, "perfil", new Date(), req.body.comunicacionesVersion || LEGACY_COMMUNICATION_CONSENT_VERSION) },
+      { $set: communicationPreference(req.body.aceptaComunicaciones, req.body.origen || "perfil", new Date(), req.body.comunicacionesVersion || LEGACY_COMMUNICATION_CONSENT_VERSION) },
       { new: true, runValidators: true }
     );
     if (!usuario) return res.status(404).json({ error: "Usuario no encontrado" });

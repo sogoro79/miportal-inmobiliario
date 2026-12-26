@@ -244,7 +244,7 @@ test("login Plan Lanzamiento muestra opción de crear cuenta sin aviso profesion
   assert.doesNotMatch(loginHtml, /Estás accediendo a la Promoción Profesional 60 días|data-professional-promo-notice/);
   assert.match(loginHtml, /data-launch-plan-notice/);
   assert.match(loginHtml, /<a href="\/registro" data-launch-plan-register>Crear cuenta gratis<\/a>/);
-  assert.match(loginHtml, /<script src="\/js\/launch-plan\.js"><\/script>[\s\S]*<script src="\/js\/auth\.js"><\/script>/);
+  assert.match(loginHtml, /<script src="\/js\/launch-plan\.js"><\/script>[\s\S]*<script src="\/js\/auth\.js(?:\?v=\d+)?"><\/script>/);
   assert.doesNotMatch(loginHtml, /<script src="\/js\/professional-promo\.js"><\/script>/);
 });
 
