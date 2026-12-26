@@ -25,3 +25,11 @@ test("prior grants do not authorize the revised text and prior refusals remain e
   assert.equal(readCommunicationPreference(priorRefusal).comunicacionesEstado, "no_autorizado");
   assert.throws(() => communicationPreference(true, "registro", date, "unknown"));
 });
+
+test("login notice records its actual source for both choices", () => {
+  for (const accepted of [true,false]) {
+    const pref = communicationPreference(accepted, "aviso_login");
+    assert.equal(readCommunicationPreference(pref).comunicacionesOrigen, "aviso_login");
+    assert.equal(readCommunicationPreference(pref).comunicacionesEstado, accepted ? "autorizado" : "no_autorizado");
+  }
+});

@@ -1554,6 +1554,7 @@ async function canjearCodigoVipTrialPerfil() {
 function cerrarSesion() {
   localStorage.removeItem("token");
   localStorage.removeItem("usuario");
+  try { sessionStorage.removeItem("hc24:comunicaciones:login"); } catch {}
   location.href = "/";
 }
 
@@ -1608,7 +1609,7 @@ async function gestionarSuscripcion() {
 }
 </script>
 
-<script src="/js/communication-preferences.js?v=2"></script>
+<script src="/js/communication-preferences.js?v=3"></script>
 <script src="/js/cookies.js"></script>
 
 </body>
