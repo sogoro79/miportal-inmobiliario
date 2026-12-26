@@ -748,6 +748,22 @@
     <div class="launch-promo-card" id="launchPromoCard"></div>
   </div>
 
+  <section class="promo-code-card" id="preferencias-comunicacion" aria-labelledby="comunicacionesPerfilTitle">
+    <h3 id="comunicacionesPerfilTitle">Preferencias de comunicación</h3>
+    <p id="comunicacionesPerfilTexto">Deseo recibir por correo electrónico novedades, promociones y felicitaciones de HomeClick24.</p>
+    <p>Es opcional y puedes cambiar tu decisión cuando quieras. No afecta a los avisos necesarios de tu cuenta.</p>
+    <form id="comunicacionesPerfilForm">
+      <fieldset style="border:0;padding:0;margin:12px 0;display:grid;gap:10px;">
+        <legend style="font-weight:600;margin-bottom:8px;">Elige tu preferencia</legend>
+        <label><input type="radio" name="comunicacionesPerfil" value="si" disabled> Sí, quiero recibir estas comunicaciones.</label>
+        <label><input type="radio" name="comunicacionesPerfil" value="no" disabled> No, prefiero no recibirlas.</label>
+      </fieldset>
+      <button type="submit" class="btn-perfil green" id="guardarComunicacionesPerfil" disabled>Guardar preferencia</button>
+    </form>
+    <div class="promo-code-status" id="estadoComunicacionesPerfil" role="status" aria-live="polite">Cargando preferencia…</div>
+    <p style="margin-top:12px;"><a href="/legal.html">Política de privacidad</a></p>
+  </section>
+
   <div class="promo-code-card" id="promoCodeCardPerfil">
     <h3>Canjear código promocional</h3>
     <p>Si tienes una invitación privada, introduce el código para activar tu prueba VIP.</p>
@@ -1592,6 +1608,7 @@ async function gestionarSuscripcion() {
 }
 </script>
 
+<script src="/js/communication-preferences.js"></script>
 <script src="/js/cookies.js"></script>
 
 </body>

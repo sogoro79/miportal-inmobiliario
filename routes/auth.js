@@ -10,6 +10,7 @@ import { createRateLimit } from "../utils/rateLimit.js";
 import { securityRateLimits } from "../utils/security.js";
 import { enviarCorreoContacto, escapeEmailHtml, textToEmailHtml } from "../utils/email.js";
 import { sendLaunchPlanInvitation } from "../utils/launchPlan.js";
+import { communicationPreference } from "../utils/communicationPreferences.js";
 
 const router = express.Router();
 
@@ -33,6 +34,7 @@ export const registerSchema = z.object({
   tipoDoc: optionalCleanString(40),
   numDoc: optionalCleanString(80),
   codigoPromocional: optionalCleanString(40),
+  aceptaComunicaciones: z.boolean().optional(),
   token: optionalCleanString(2048)
 }).strict();
 
@@ -73,6 +75,7 @@ router.post("/register", securityRateLimits.register, validateBody(registerSchem
       tipoDoc,
       numDoc,
       codigoPromocional,
+      aceptaComunicaciones,
       token: turnstileToken
     } = req.body;
 
@@ -124,7 +127,8 @@ router.post("/register", securityRateLimits.register, validateBody(registerSchem
       verificado: false,
       token,
       tipoDoc: tipoDoc || "",
-      numDoc:  numDoc  || ""
+      numDoc:  numDoc  || "",
+      ...(typeof aceptaComunicaciones === "boolean" ? communicationPreference(aceptaComunicaciones, "registro") : {})
     });
 
     if (codigoPromocional) {

@@ -2171,6 +2171,7 @@
              <th>Email</th>
              <th>Plan</th>
              <th>Verificado</th>
+             <th>Comunicaciones</th>
              <th>Registro</th>
              <th>Acción</th>
            </tr>
@@ -3048,6 +3049,10 @@ function renderUsuarios(usuarios) {
     const fecha = u.createdAt ? new Date(u.createdAt).toLocaleDateString('es-ES') : '—';
     const esPago = u.plan && u.plan !== 'gratis';
     const estaActivo = u.activo !== false;
+    const estadoCom = u.comunicacionesEstado;
+    const etiquetaCom = estadoCom === 'autorizado' ? 'Autorizado' : estadoCom === 'no_autorizado' ? 'No autorizado' : 'Sin confirmar';
+    const claseCom = estadoCom === 'autorizado' ? 'badge-pago' : estadoCom === 'no_autorizado' ? 'badge-inactivo' : 'badge-gratis';
+    const fechaCom = u.comunicacionesFecha ? new Date(u.comunicacionesFecha).toLocaleDateString('es-ES') : '';
     const promoProfesionalActiva = u.plan === 'professional_trial_60d' && u.professionalPromoStatus === 'active';
     const selectorPlanes = promoProfesionalActiva
       ? '<option value="professional_trial_60d" selected>Promo profesional activa</option>'
@@ -3069,6 +3074,10 @@ function renderUsuarios(usuarios) {
         <td data-label="Verificado">
           <span class="${u.verificado ? 'badge-verificado' : 'badge-noverificado'}"></span>
           <span class="mobile-only">${u.verificado ? ' Verificado' : ' Pendiente'}</span>
+        </td>
+        <td data-label="Comunicaciones">
+          <span class="badge-plan ${claseCom}">${etiquetaCom}</span>
+          ${fechaCom ? `<div class="trial-info">${escapeHtml(fechaCom)} · ${escapeHtml(u.comunicacionesVersion || '')} · ${escapeHtml(u.comunicacionesOrigen || '')}</div>` : ''}
         </td>
         <td data-label="Registro">${fecha}</td>
         <td data-label="Acción">
