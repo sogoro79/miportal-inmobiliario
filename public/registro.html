@@ -378,7 +378,7 @@
     <div style="margin:18px 0;font-size:0.88rem;line-height:1.5;">
       <label style="display:flex;align-items:flex-start;gap:9px;font-weight:400;">
         <input type="checkbox" id="aceptaComunicaciones" style="width:auto;flex-shrink:0;margin-top:4px;">
-        <span>Deseo recibir por correo electrónico novedades, promociones y felicitaciones de HomeClick24. (Opcional)</span>
+        <span>Deseo recibir por correo electrónico novedades, ofertas y comunicaciones comerciales de HomeClick24. (Opcional)</span>
       </label>
       <p class="doc-nota">Puedes cambiar tu preferencia en tu perfil. <a href="/legal.html">Política de privacidad</a>.</p>
     </div>
@@ -464,6 +464,7 @@ async function registro() {
         numDoc,
         codigoPromocional,
         aceptaComunicaciones: document.getElementById("aceptaComunicaciones").checked,
+        comunicacionesVersion: "2026-12-26-v2",
         token
       })
     });  

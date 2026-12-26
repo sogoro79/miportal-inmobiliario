@@ -7,6 +7,7 @@
   const status = document.getElementById("estadoComunicacionesPerfil");
   const radios = [...form.querySelectorAll('input[type="radio"]')];
   let saved = null;
+  let version = null;
   let busy = true;
   function refreshControls() {
     radios.forEach(radio => { radio.disabled = busy; });
@@ -14,6 +15,7 @@
     button.disabled = busy || !checked || checked.value === saved;
   }
   function showPreference(data) {
+    version = data.textoVersion;
     saved = data.comunicacionesEstado === "autorizado" ? "si" :
       data.comunicacionesEstado === "no_autorizado" ? "no" : null;
     radios.forEach(radio => { radio.checked = radio.value === saved; });
@@ -25,7 +27,7 @@
     const options = { method, cache: "no-store", headers: { Authorization: "Bearer " + token } };
     if (method === "PATCH") {
       options.headers["Content-Type"] = "application/json";
-      options.body = JSON.stringify({ aceptaComunicaciones: value === "si" });
+      options.body = JSON.stringify({ aceptaComunicaciones: value === "si", comunicacionesVersion: version });
     }
     const response = await fetch("/usuarios/me/comunicaciones", options);
     if (!response.ok) throw new Error("Error de comunicación");

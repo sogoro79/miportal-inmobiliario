@@ -8,7 +8,7 @@ import { canjearCodigoVipTrial, mensajeErrorCodigoVipTrial } from "../utils/vipT
 import { processManualPlanExpirations } from "../utils/manualPlanExpirations.js";
 import { envFlagEnabled } from "../utils/envFlags.js";
 import { validateBody, z } from "../utils/validation.js";
-import { communicationPreference, readCommunicationPreference, COMMUNICATION_CONSENT_TEXT } from "../utils/communicationPreferences.js";
+import { communicationPreference, readCommunicationPreference, COMMUNICATION_CONSENT_TEXT, COMMUNICATION_CONSENT_VERSION, COMMUNICATION_CONSENT_VERSIONS, LEGACY_COMMUNICATION_CONSENT_VERSION } from "../utils/communicationPreferences.js";
 import {
   filtroPropiedadesValidasVisibles,
   getEstadoPublicacionUsuario
@@ -109,14 +109,17 @@ router.get("/me", requireAuth, async (req, res) => {
   }
 });
 
-const communicationSchema = z.object({ aceptaComunicaciones: z.boolean() }).strict();
+const communicationSchema = z.object({
+  aceptaComunicaciones: z.boolean(),
+  comunicacionesVersion: z.enum(COMMUNICATION_CONSENT_VERSIONS).optional()
+}).strict();
 
 router.get("/me/comunicaciones", requireAuth, async (req, res) => {
   res.set("Cache-Control", "no-store");
   try {
     const usuario = await Usuario.findOne({ _id: req.user.id, activo: { $ne: false } });
     if (!usuario) return res.status(404).json({ error: "Usuario no encontrado" });
-    res.json({ ...readCommunicationPreference(usuario), texto: COMMUNICATION_CONSENT_TEXT });
+    res.json({ ...readCommunicationPreference(usuario), texto: COMMUNICATION_CONSENT_TEXT, textoVersion: COMMUNICATION_CONSENT_VERSION });
   } catch {
     res.status(500).json({ error: "No se pudo consultar la preferencia" });
   }
@@ -127,11 +130,11 @@ router.patch("/me/comunicaciones", requireAuth, validateBody(communicationSchema
   try {
     const usuario = await Usuario.findOneAndUpdate(
       { _id: req.user.id, activo: { $ne: false } },
-      { $set: communicationPreference(req.body.aceptaComunicaciones, "perfil") },
+      { $set: communicationPreference(req.body.aceptaComunicaciones, "perfil", new Date(), req.body.comunicacionesVersion || LEGACY_COMMUNICATION_CONSENT_VERSION) },
       { new: true, runValidators: true }
     );
     if (!usuario) return res.status(404).json({ error: "Usuario no encontrado" });
-    res.json({ ...readCommunicationPreference(usuario), texto: COMMUNICATION_CONSENT_TEXT });
+    res.json({ ...readCommunicationPreference(usuario), texto: COMMUNICATION_CONSENT_TEXT, textoVersion: COMMUNICATION_CONSENT_VERSION });
   } catch {
     res.status(500).json({ error: "No se pudo guardar la preferencia" });
   }
