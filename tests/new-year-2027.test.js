@@ -47,8 +47,10 @@ test("email greeting is escaped, includes a public GIF and remains readable with
   const preview = previewNewYear2027Greeting("Ángel Merino");
   assert.match(preview, /Hola, Ángel:/);
   assert.match(preview, /Un año lleno de puertas por abrir/);
-  assert.match(preview, /https:\/\/www.homeclick24.com\/img\/promociones\/ano-nuevo-2027.gif/);
-  assert.match(preview, /alt="Una vivienda iluminada/);
+  assert.match(preview, /https:\/\/www.homeclick24.com\/img\/promociones\/ano-nuevo-2027-brindis.gif/);
+  assert.match(preview, /alt="Brindis con copas/);
   assert.doesNotMatch(previewNewYear2027Greeting("<script>alert(1)</script>"), /<script>/);
   assert.match(buildNewYear2027Greeting("").content, /¡Hola!/);
 });
+
+test("festive greeting GIF exists and is a GIF file", () => { const asset = fs.readFileSync(new URL("../public/img/promociones/ano-nuevo-2027-brindis.gif", import.meta.url)); assert.match(asset.subarray(0,6).toString("ascii"), /^GIF8[79]a$/); assert.ok(asset.length < 2 * 1024 * 1024); });
