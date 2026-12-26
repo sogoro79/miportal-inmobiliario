@@ -1813,6 +1813,7 @@
     html:has(#crmDelegatedDialog[open]) { overflow: hidden; }
   </style>
   <link rel="stylesheet" href="/css/crm-import-guide.css">
+  <link rel="stylesheet" href="/css/admin-communications.css">
   <script src="/js/crm-import-guide.js" defer></script>
 </head>
 <body>
@@ -1842,6 +1843,7 @@
       <a href="#redes-admin">Redes</a>
       <a href="#propiedades-admin">Propiedades</a>
       <a href="#usuarios-admin">Usuarios</a>
+      <a href="#comunicaciones-admin">Comunicaciones</a>
     </nav>
 
     <!-- ESTADÍSTICAS GENERALES -->
@@ -2178,6 +2180,35 @@
      </div>
    </div>
    </section>
+
+    <section class="admin-section" id="comunicaciones-admin" aria-labelledby="comunicacionesTitle">
+      <div class="admin-section-title">
+        <div>
+          <h2 id="comunicacionesTitle">Comunicaciones</h2>
+          <p>Prepara y comprueba los correos de HomeClick24 antes de enviarlos.</p>
+        </div>
+      </div>
+      <div class="communication-card">
+        <div class="communication-header">
+          <div>
+            <h3>Felicitación de Año Nuevo 2027</h3>
+            <p>Plantilla personalizada con imagen animada.</p>
+          </div>
+          <span class="communication-badge">Borrador</span>
+        </div>
+        <div class="communication-controls">
+          <button type="button" class="btn-exportar" id="communicationPreview">Ver vista previa</button>
+          <button type="button" class="communication-send" id="communicationTest" disabled>Enviar correo de prueba</button>
+        </div>
+        <p id="communicationRecipient" class="communication-recipient">La prueba solo se enviará al correo de tu cuenta administradora.</p>
+        <p id="communicationStatus" role="status" aria-live="polite"></p>
+        <div id="communicationPreviewWrap" hidden>
+          <p class="communication-subject"><strong>Asunto:</strong> <span id="communicationSubject"></span></p>
+          <iframe id="communicationFrame" title="Vista previa del correo de felicitación" sandbox="" referrerpolicy="no-referrer"></iframe>
+        </div>
+        <p class="communication-note">El envío a usuarios se habilitará en una fase posterior, una vez comprobadas las preferencias de comunicación.</p>
+      </div>
+    </section>
 
   </div>
 </div>
@@ -5931,6 +5962,7 @@ document.addEventListener('keypress', e => {
 });
 </script>
 
+<script src="/js/admin-communications.js"></script>
 <script src="/js/cookies.js"></script>
 </body>
 </html>

@@ -1,0 +1,31 @@
+/* Seasonal greeting; no layout impact outside the campaign. */
+.hc24-new-year[hidden] { display: none !important; }
+.hc24-new-year {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  gap: 20px; padding: 18px 56px 18px 24px; overflow: hidden;
+  color: #fff; background: linear-gradient(110deg, #102b23, #1d4736 56%, #122a23);
+  border-bottom: 2px solid #d6b66e; text-align: center;
+}
+.hc24-new-year__year {
+  flex: none; font-family: Georgia, serif; font-size: clamp(32px, 5vw, 46px);
+  font-weight: 700; line-height: 1; letter-spacing: 1px; color: #f3d996;
+}
+.hc24-new-year__copy { display: flex; flex-direction: column; gap: 3px; }
+.hc24-new-year__copy strong { font-size: clamp(16px, 2.4vw, 22px); line-height: 1.25; }
+.hc24-new-year__copy span { font-size: 14px; line-height: 1.35; color: #e0edde; }
+.hc24-new-year__sparkle { color: #f3d996; font-size: 21px; animation: hc24-new-year-shine 1.8s ease-in-out 2; }
+.hc24-new-year__close {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  color: #fff; background: transparent; border: 1px solid #a6bbaa; border-radius: 50%;
+  font-size: 24px; line-height: 1; cursor: pointer;
+}
+.hc24-new-year__close:focus-visible { outline: 3px solid #f3d996; outline-offset: 3px; }
+@keyframes hc24-new-year-shine { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (max-width: 600px) {
+  .hc24-new-year { padding: 15px 48px 15px 14px; gap: 10px; text-align: left; }
+  .hc24-new-year__year { font-size: 29px; }
+  .hc24-new-year__sparkle { display: none; }
+  .hc24-new-year__copy span { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .hc24-new-year__sparkle { animation: none; } }

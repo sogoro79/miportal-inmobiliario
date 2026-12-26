@@ -1,4 +1,5 @@
 import express from 'express';
+import adminCommunicationsRoutes from './adminCommunications.js';
 import { PRICE_PERIODS, applyPricePeriodEdit } from '../utils/pricePeriod.js';
 import { estadoSchema } from '../utils/propertySchemas.js';
 import { applyBedroomEdit } from '../utils/bedrooms.js';
@@ -554,6 +555,8 @@ router.use((req, res, next) => {
   }
   return next();
 });
+
+router.use('/comunicaciones', adminCommunicationsRoutes);
 
 // Estadísticas generales
 router.get('/stats', requireAdmin, async (req, res) => {

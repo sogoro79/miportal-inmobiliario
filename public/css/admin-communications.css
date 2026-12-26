@@ -1,0 +1,21 @@
+.communication-card { background:#fff; border:1px solid #e8eee5; border-radius:16px; padding:24px; }
+.communication-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.communication-header h3 { font-size:1.13rem; margin:0 0 6px; color:#1f2937; }
+.communication-header p, .communication-recipient, .communication-note { color:#626b63; font-size:.9rem; line-height:1.55; margin:0; }
+.communication-badge { background:#f3f5ef; color:#596455; border-radius:999px; padding:6px 12px; font-size:.8rem; font-weight:700; white-space:nowrap; }
+.communication-controls { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.communication-send { border:1px solid #376d26; background:#376d26; color:white; padding:10px 15px; border-radius:9px; font:inherit; font-weight:700; cursor:pointer; }
+.communication-send:disabled, .communication-controls button:disabled { opacity:.5; cursor:not-allowed; }
+.communication-controls button:focus-visible { outline:3px solid #7cc242; outline-offset:3px; }
+#communicationStatus { min-height:1.5em; margin:10px 0; color:#43563c; font-size:.9rem; overflow-wrap:anywhere; }
+#communicationStatus[data-error="true"] { color:#a12626; }
+#communicationPreviewWrap[hidden] { display:none !important; }
+.communication-subject { margin:12px 0; font-size:.93rem; overflow-wrap:anywhere; }
+#communicationFrame { display:block; margin:0 auto 15px; width:100%; max-width:740px; height:850px; border:1px solid #e1e7de; border-radius:12px; background:#f4f6f3; }
+.communication-note { border-top:1px solid #e8eee5; padding-top:14px; }
+@media (max-width:600px) {
+  .communication-card { padding:16px; }
+  .communication-header { flex-wrap:wrap; }
+  .communication-controls button { width:100%; }
+  #communicationFrame { height:810px; }
+}
