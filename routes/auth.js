@@ -10,7 +10,7 @@ import { createRateLimit } from "../utils/rateLimit.js";
 import { securityRateLimits } from "../utils/security.js";
 import { enviarCorreoContacto, escapeEmailHtml, textToEmailHtml } from "../utils/email.js";
 import { sendLaunchPlanInvitation } from "../utils/launchPlan.js";
-import { communicationPreference } from "../utils/communicationPreferences.js";
+import { communicationPreference, COMMUNICATION_CONSENT_VERSIONS, LEGACY_COMMUNICATION_CONSENT_VERSION } from "../utils/communicationPreferences.js";
 
 const router = express.Router();
 
@@ -35,6 +35,7 @@ export const registerSchema = z.object({
   numDoc: optionalCleanString(80),
   codigoPromocional: optionalCleanString(40),
   aceptaComunicaciones: z.boolean().optional(),
+  comunicacionesVersion: z.enum(COMMUNICATION_CONSENT_VERSIONS).optional(),
   token: optionalCleanString(2048)
 }).strict();
 
@@ -76,6 +77,7 @@ router.post("/register", securityRateLimits.register, validateBody(registerSchem
       numDoc,
       codigoPromocional,
       aceptaComunicaciones,
+      comunicacionesVersion,
       token: turnstileToken
     } = req.body;
 
@@ -128,7 +130,7 @@ router.post("/register", securityRateLimits.register, validateBody(registerSchem
       token,
       tipoDoc: tipoDoc || "",
       numDoc:  numDoc  || "",
-      ...(typeof aceptaComunicaciones === "boolean" ? communicationPreference(aceptaComunicaciones, "registro") : {})
+      ...(typeof aceptaComunicaciones === "boolean" ? communicationPreference(aceptaComunicaciones, "registro", new Date(), comunicacionesVersion || LEGACY_COMMUNICATION_CONSENT_VERSION) : {})
     });
 
     if (codigoPromocional) {
