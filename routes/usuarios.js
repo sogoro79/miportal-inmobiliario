@@ -7,6 +7,8 @@ import { requireAuth } from "../middleware/auth.js";
 import { canjearCodigoVipTrial, mensajeErrorCodigoVipTrial } from "../utils/vipTrialCodes.js";
 import { processManualPlanExpirations } from "../utils/manualPlanExpirations.js";
 import { envFlagEnabled } from "../utils/envFlags.js";
+import { validateBody, z } from "../utils/validation.js";
+import { communicationPreference, readCommunicationPreference, COMMUNICATION_CONSENT_TEXT } from "../utils/communicationPreferences.js";
 import {
   filtroPropiedadesValidasVisibles,
   getEstadoPublicacionUsuario
@@ -104,6 +106,34 @@ router.get("/me", requireAuth, async (req, res) => {
     res.json(usuarioSeguro(usuario, estadoPlan));
   } catch (e) {
     res.status(500).json({ error: "Error en servidor" });
+  }
+});
+
+const communicationSchema = z.object({ aceptaComunicaciones: z.boolean() }).strict();
+
+router.get("/me/comunicaciones", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const usuario = await Usuario.findOne({ _id: req.user.id, activo: { $ne: false } });
+    if (!usuario) return res.status(404).json({ error: "Usuario no encontrado" });
+    res.json({ ...readCommunicationPreference(usuario), texto: COMMUNICATION_CONSENT_TEXT });
+  } catch {
+    res.status(500).json({ error: "No se pudo consultar la preferencia" });
+  }
+});
+
+router.patch("/me/comunicaciones", requireAuth, validateBody(communicationSchema), async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const usuario = await Usuario.findOneAndUpdate(
+      { _id: req.user.id, activo: { $ne: false } },
+      { $set: communicationPreference(req.body.aceptaComunicaciones, "perfil") },
+      { new: true, runValidators: true }
+    );
+    if (!usuario) return res.status(404).json({ error: "Usuario no encontrado" });
+    res.json({ ...readCommunicationPreference(usuario), texto: COMMUNICATION_CONSENT_TEXT });
+  } catch {
+    res.status(500).json({ error: "No se pudo guardar la preferencia" });
   }
 });
 

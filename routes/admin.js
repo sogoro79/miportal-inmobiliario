@@ -1,5 +1,6 @@
 import express from 'express';
 import adminCommunicationsRoutes from './adminCommunications.js';
+import { readCommunicationPreference } from '../utils/communicationPreferences.js';
 import { PRICE_PERIODS, applyPricePeriodEdit } from '../utils/pricePeriod.js';
 import { estadoSchema } from '../utils/propertySchemas.js';
 import { applyBedroomEdit } from '../utils/bedrooms.js';
@@ -706,9 +707,10 @@ router.get('/usuarios', requireAdmin, async (req, res) => {
       trialAccepted: 1, trialStartDate: 1, trialEndDate: 1, trialReminderSent: 1,
       professionalPromoCampaign: 1, professionalPromoStatus: 1,
       professionalPromoActivatedAt: 1, professionalPromoEndsAt: 1,
-      launchPlanInvitationSentAt: 1
-    }).sort({ createdAt: -1 });
-    res.json(usuarios);
+      launchPlanInvitationSentAt: 1,
+      comunicacionesEstado: 1, comunicacionesFecha: 1, comunicacionesVersion: 1, comunicacionesOrigen: 1
+    }).sort({ createdAt: -1 }).lean();
+    res.json(usuarios.map(usuario => ({ ...usuario, ...readCommunicationPreference(usuario) })));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

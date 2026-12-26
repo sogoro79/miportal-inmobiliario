@@ -1,0 +1,60 @@
+(() => {
+  const form = document.getElementById("comunicacionesPerfilForm");
+  if (!form) return;
+  const token = localStorage.getItem("token");
+  if (!token) return;
+  const button = document.getElementById("guardarComunicacionesPerfil");
+  const status = document.getElementById("estadoComunicacionesPerfil");
+  const radios = [...form.querySelectorAll('input[type="radio"]')];
+  let saved = null;
+  let busy = true;
+  function refreshControls() {
+    radios.forEach(radio => { radio.disabled = busy; });
+    const checked = radios.find(radio => radio.checked);
+    button.disabled = busy || !checked || checked.value === saved;
+  }
+  function showPreference(data) {
+    saved = data.comunicacionesEstado === "autorizado" ? "si" :
+      data.comunicacionesEstado === "no_autorizado" ? "no" : null;
+    radios.forEach(radio => { radio.checked = radio.value === saved; });
+    document.getElementById("comunicacionesPerfilTexto").textContent = data.texto;
+    status.textContent = saved === "si" ? "Estado: autorizado." :
+      saved === "no" ? "Estado: no autorizado." : "Estado: sin confirmar. Puedes elegir si quieres recibir comunicaciones.";
+  }
+  async function request(method, value) {
+    const options = { method, cache: "no-store", headers: { Authorization: "Bearer " + token } };
+    if (method === "PATCH") {
+      options.headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify({ aceptaComunicaciones: value === "si" });
+    }
+    const response = await fetch("/usuarios/me/comunicaciones", options);
+    if (!response.ok) throw new Error("Error de comunicación");
+    return response.json();
+  }
+  form.addEventListener("change", refreshControls);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const checked = radios.find(radio => radio.checked);
+    if (busy || !checked || checked.value === saved) return;
+    busy = true;
+    refreshControls();
+    status.textContent = "Guardando…";
+    try {
+      showPreference(await request("PATCH", checked.value));
+      status.textContent += " Preferencia guardada.";
+    } catch {
+      status.textContent = "No se pudo confirmar el cambio. Recarga la página para consultar el estado antes de intentarlo de nuevo.";
+      return;
+    } finally {
+      busy = false;
+      refreshControls();
+    }
+  });
+  request("GET").then(data => {
+    showPreference(data);
+    busy = false;
+    refreshControls();
+  }).catch(() => {
+    status.textContent = "No se pudo cargar tu preferencia. Recarga la página para intentarlo de nuevo.";
+  });
+})();
