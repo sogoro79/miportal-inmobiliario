@@ -116,7 +116,8 @@ export function renderEmailTemplate({
   content,
   cta,
   automatic = false,
-  footerNote = ""
+  footerNote = "",
+  unsubscribeUrl = ""
 } = {}) {
   const safeTitle = escapeEmailHtml(title || BRAND.name);
 
@@ -161,6 +162,7 @@ export function renderEmailTemplate({
                   <a href="${BRAND.url}" style="color:${BRAND.color};text-decoration:none;">www.homeclick24.com</a>
                 </p>
                 ${footer}
+                ${isValidHttpsUrl(unsubscribeUrl) ? `<p style="margin:12px 0 0;font-family:Arial,sans-serif;font-size:12px;line-height:18px;color:#5f6b56;"><a href="${escapeEmailHtml(unsubscribeUrl)}" style="color:#376d26;text-decoration:underline;">Dejar de recibir comunicaciones</a></p>` : ""}
               </td>
             </tr>
           </table>
@@ -182,7 +184,8 @@ export async function enviarCorreo(to, subject, html, options = {}) {
         content: html,
         cta: options.cta,
         automatic: options.automatic ?? (options.fromType !== "contact"),
-        footerNote: options.footerNote
+        footerNote: options.footerNote,
+        unsubscribeUrl: options.unsubscribeUrl
       }),
       ...(options.replyTo && { replyTo: options.replyTo })
     }, options.idempotencyKey ? { idempotencyKey: options.idempotencyKey } : undefined);
