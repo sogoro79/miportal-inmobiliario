@@ -497,8 +497,50 @@
       min-width: 920px;
     }
 
-    .tabla-wrap.users .tabla-scroll table {
-      min-width: 980px;
+    /* Keep all seven user columns inside the existing panel width. Other tables
+       retain their original layout and mobile user cards are unchanged. */
+    @media (min-width: 769px) {
+      .tabla-wrap.users .tabla-scroll table {
+        width: 100%;
+        min-width: 0;
+        table-layout: fixed;
+      }
+      .tabla-wrap.users .tabla-scroll th,
+      .tabla-wrap.users .tabla-scroll td {
+        padding-left: 10px;
+        padding-right: 10px;
+        overflow-wrap: anywhere;
+      }
+      .tabla-wrap.users .tabla-scroll th:first-child,
+      .tabla-wrap.users .tabla-scroll td:first-child { padding-left: 16px; }
+      .tabla-wrap.users .tabla-scroll th:last-child,
+      .tabla-wrap.users .tabla-scroll td:last-child { padding-right: 16px; }
+      .tabla-wrap.users th:nth-child(1) { width: 12%; }
+      .tabla-wrap.users th:nth-child(2) { width: 24%; }
+      .tabla-wrap.users th:nth-child(3) { width: 15%; }
+      .tabla-wrap.users th:nth-child(4) { width: 9%; }
+      .tabla-wrap.users th:nth-child(5) { width: 15%; }
+      .tabla-wrap.users th:nth-child(6) { width: 10%; }
+      .tabla-wrap.users th:nth-child(7) { width: 15%; }
+      .tabla-wrap.users .tabla-actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        min-width: 0;
+        width: 100%;
+        gap: 6px;
+      }
+      .tabla-wrap.users .tabla-actions select,
+      .tabla-wrap.users .tabla-actions .user-actions,
+      .tabla-wrap.users .tabla-actions .btn-acciones {
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+      }
+      .tabla-wrap.users .badge-plan { max-width: 100%; }
+      .tabla-wrap.users .tabla-actions .btn-acciones {
+        white-space: normal;
+        min-height: 32px;
+      }
     }
 
     .tabla-title-cell {

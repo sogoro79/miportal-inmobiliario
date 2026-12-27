@@ -79,3 +79,13 @@ test('menu closes through action handlers before leaving the existing overlays i
  assert.match(html,/verEstadisticas\('\$\{u\._id\}'\); cerrarMenusAcciones\(\)/);
  assert.match(html,/abrirCrmDelegado\('\$\{u\._id\}'\); cerrarMenusAcciones\(\)/);
 });
+
+test("user table fits its seven columns and stacks the action controls on desktop",()=>{
+ const scoped=html.slice(html.indexOf("/* Keep all seven user columns"),html.indexOf("    .tabla-title-cell"));
+ assert.match(scoped,/\.tabla-wrap\.users \.tabla-scroll table \{[\s\S]*?min-width: 0;[\s\S]*?table-layout: fixed/);
+ const widths=[...scoped.matchAll(/\.tabla-wrap\.users th:nth-child\(\d\) \{ width: (\d+)%; \}/g)].map(m=>Number(m[1]));
+ assert.equal(widths.length,7);assert.equal(widths.reduce((sum,n)=>sum+n,0),100);
+ assert.match(scoped,/\.tabla-wrap\.users \.tabla-actions \{[\s\S]*?grid-template-columns: minmax\(0, 1fr\);[\s\S]*?min-width: 0/);
+ assert.match(scoped,/\.tabla-wrap\.users \.tabla-actions \.btn-acciones \{[\s\S]*?width: 100%/);
+ assert.match(html,/@media \(max-width: 768px\)[\s\S]*?\.tabla-wrap > \.tabla-scroll thead \{ display: none; \}/);
+});
