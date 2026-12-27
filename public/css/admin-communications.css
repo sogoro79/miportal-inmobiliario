@@ -19,3 +19,22 @@
   .communication-controls button { width:100%; }
   #communicationFrame { height:810px; }
 }
+
+.communication-campaign {border-top:1px solid #e8eee5;margin-top:24px;padding-top:22px;}
+.communication-campaign h3 {font-size:1.04rem;color:#1f2937;margin:0 0 8px;}
+.communication-metrics {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 18px;}
+.communication-metrics > div {background:#f6faf3;border:1px solid #e1ebda;border-radius:12px;padding:13px;display:grid;gap:4px;}
+.communication-metrics strong {color:#417b2b;font-size:1.35rem;}
+.communication-metrics span {font-size:.79rem;color:#536154;font-weight:600;}
+.communication-selection {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:.88rem;margin:14px 0;}
+.communication-selection label,.communication-recipient-row {display:flex;gap:10px;align-items:center;}
+.communication-list {border:1px solid #e5e9e2;border-radius:10px;margin:12px 0 16px;max-height:360px;overflow:auto;color:#536154;font-size:.88rem;padding:8px 12px;}
+.communication-recipient-row {padding:10px 0;border-bottom:1px solid #edf0ea;overflow-wrap:anywhere;}
+.communication-recipient-row:last-child,.communication-history-row:last-child {border-bottom:0;}
+.communication-recipient-row input,.communication-selection input {width:17px;height:17px;flex-shrink:0;accent-color:#467b29;}
+.communication-recipient-row strong,.communication-history-row strong {color:#26352b;display:block;}
+.communication-history-row {padding:10px 0;border-bottom:1px solid #edf0ea;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:center;overflow-wrap:anywhere;}
+.communication-history-row [data-state="accepted"] {color:#376d26;font-weight:700;}
+.communication-history-row [data-state="uncertain"],.communication-history-row [data-state="reserved"] {color:#80541e;font-weight:700;}
+#communicationCampaignStatus[data-error="true"] {color:#a12626;}
+@media(max-width:700px){.communication-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}.communication-history-row{grid-template-columns:minmax(0,1fr);gap:3px;}}

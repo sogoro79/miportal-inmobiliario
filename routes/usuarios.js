@@ -7,6 +7,9 @@ import { requireAuth } from "../middleware/auth.js";
 import { canjearCodigoVipTrial, mensajeErrorCodigoVipTrial } from "../utils/vipTrialCodes.js";
 import { processManualPlanExpirations } from "../utils/manualPlanExpirations.js";
 import { envFlagEnabled } from "../utils/envFlags.js";
+import { verifyUnsubscribeToken, unsubscribeMatches } from "../utils/communicationCampaign.js";
+import { escapeEmailHtml } from "../utils/email.js";
+import { createSecurityRateLimit } from "../utils/security.js";
 import { validateBody, z } from "../utils/validation.js";
 import { communicationPreference, readCommunicationPreference, COMMUNICATION_CONSENT_TEXT, COMMUNICATION_CONSENT_VERSION, COMMUNICATION_CONSENT_VERSIONS, LEGACY_COMMUNICATION_CONSENT_VERSION } from "../utils/communicationPreferences.js";
 import {
@@ -106,6 +109,30 @@ router.get("/me", requireAuth, async (req, res) => {
     res.json(usuarioSeguro(usuario, estadoPlan));
   } catch (e) {
     res.status(500).json({ error: "Error en servidor" });
+  }
+});
+
+const unsubscribeLimit = createSecurityRateLimit({windowMs:15*60*1000,max:30,keyPrefix:"communication-unsubscribe"});
+function unsubscribePage(res,status,title,message,token="") {
+  res.set({"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex, nofollow"});
+  return res.status(status).type("html").send(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeEmailHtml(title)} | HomeClick24</title><style>body{font-family:Arial,sans-serif;background:#f3f6f1;color:#243124;padding:24px}main{box-sizing:border-box;max-width:520px;margin:40px auto;background:#fff;border:1px solid #e1e9db;border-radius:16px;padding:24px}h1{font-size:24px}p{line-height:1.55}button{background:#376d26;color:white;border:0;border-radius:8px;padding:12px 16px;font:inherit;cursor:pointer}a{color:#376d26}</style><main><strong>HomeClick24</strong><h1>${escapeEmailHtml(title)}</h1><p>${escapeEmailHtml(message)}</p>${token?`<form method="post" action="/usuarios/comunicaciones/baja"><input type="hidden" name="token" value="${escapeEmailHtml(token)}"><button type="submit">Confirmar baja de comunicaciones</button></form>`:""}<p><a href="/perfil#preferencias-comunicacion">Gestionar preferencias en mi perfil</a></p></main></html>`);
+}
+router.get("/comunicaciones/baja", unsubscribeLimit, (req,res)=>{
+  const token=req.query.token;
+  if(!verifyUnsubscribeToken(token))return unsubscribePage(res,400,"Enlace no válido","Puedes modificar tus preferencias desde tu perfil.");
+  return unsubscribePage(res,200,"Dejar de recibir comunicaciones","Si confirmas, dejarás de recibir novedades, ofertas y comunicaciones comerciales. Los avisos necesarios de la cuenta seguirán funcionando.",token);
+});
+router.post("/comunicaciones/baja", unsubscribeLimit, async (req,res)=>{
+  const claims=verifyUnsubscribeToken(req.body?.token);
+  if(!claims)return unsubscribePage(res,400,"Enlace no válido","Puedes modificar tus preferencias desde tu perfil.");
+  try {
+    const user=await Usuario.findById(claims.id,"email comunicacionesEstado comunicacionesFecha comunicacionesVersion comunicacionesOrigen").lean();
+    if(!unsubscribeMatches(user,claims))return unsubscribePage(res,400,"Enlace no válido","Puedes modificar tus preferencias desde tu perfil.");
+    const result=await Usuario.updateOne({_id:user._id,email:user.email},{$set:communicationPreference(false,"baja_email")},{runValidators:true});
+    if(!result.matchedCount)return unsubscribePage(res,400,"Enlace no válido","Puedes modificar tus preferencias desde tu perfil.");
+    return unsubscribePage(res,200,"Preferencia actualizada","Ya no recibirás comunicaciones comerciales de HomeClick24. Puedes cambiar tu decisión desde tu perfil cuando quieras.");
+  } catch {
+    return unsubscribePage(res,500,"No se pudo confirmar la baja","Inténtalo de nuevo o gestiona tus preferencias desde tu perfil.");
   }
 });
 

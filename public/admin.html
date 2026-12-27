@@ -1813,7 +1813,7 @@
     html:has(#crmDelegatedDialog[open]) { overflow: hidden; }
   </style>
   <link rel="stylesheet" href="/css/crm-import-guide.css">
-  <link rel="stylesheet" href="/css/admin-communications.css">
+  <link rel="stylesheet" href="/css/admin-communications.css?v=2">
   <script src="/js/crm-import-guide.js" defer></script>
 </head>
 <body>
@@ -2195,7 +2195,7 @@
             <h3>Felicitación de Año Nuevo 2027</h3>
             <p>Plantilla personalizada con imagen animada.</p>
           </div>
-          <span class="communication-badge">Borrador</span>
+          <span class="communication-badge" id="communicationCampaignBadge">Borrador</span>
         </div>
         <div class="communication-controls">
           <button type="button" class="btn-exportar" id="communicationPreview">Ver vista previa</button>
@@ -2207,7 +2207,33 @@
           <p class="communication-subject"><strong>Asunto:</strong> <span id="communicationSubject"></span></p>
           <iframe id="communicationFrame" title="Vista previa del correo de felicitación" sandbox="" referrerpolicy="no-referrer"></iframe>
         </div>
-        <p class="communication-note">El envío a usuarios se habilitará en una fase posterior, una vez comprobadas las preferencias de comunicación.</p>
+        <div class="communication-campaign">
+          <div class="communication-header">
+            <div><h3>Destinatarios</h3><p>Solo cuentas de usuario activas, verificadas y con autorización vigente. Los correos de prueba no cuentan como envíos de campaña.</p></div>
+            <button type="button" class="btn-exportar" id="communicationLoadRecipients">Actualizar</button>
+          </div>
+          <div class="communication-metrics" aria-label="Preferencias de comunicación">
+            <div><strong id="communicationCountYes">—</strong><span>Autorizados</span></div>
+            <div><strong id="communicationCountPending">—</strong><span>Sin confirmar</span></div>
+            <div><strong id="communicationCountNo">—</strong><span>No autorizados</span></div>
+            <div><strong id="communicationCountEligible">—</strong><span>Disponibles para enviar</span></div>
+          </div>
+          <div class="communication-selection">
+            <label><input id="communicationSelectAll" type="checkbox" disabled> Seleccionar destinatarios disponibles (hasta 10 por envío)</label>
+            <p id="communicationSelectedCount" class="communication-recipient">0 seleccionados</p>
+          </div>
+          <div id="communicationRecipientList" class="communication-list" aria-live="polite">Pulsa Actualizar para consultar los destinatarios.</div>
+          <div class="communication-controls">
+            <button type="button" class="communication-send" id="communicationSendCampaign" disabled>Preparar envío definitivo</button>
+          </div>
+          <p id="communicationCampaignStatus" class="communication-recipient" role="status" aria-live="polite"></p>
+          <p class="communication-note">El envío es manual y requiere confirmación. Se vuelve a comprobar la autorización de cada destinatario antes de enviar. No se repiten envíos ya registrados.</p>
+        </div>
+        <div class="communication-campaign">
+          <h3>Historial de esta campaña</h3>
+          <p class="communication-recipient">«Aceptado por el proveedor» no garantiza la entrega en la bandeja de entrada. Si un envío no se ha podido confirmar, no se reintenta automáticamente.</p>
+          <div id="communicationHistory" class="communication-list">Pulsa Actualizar para consultar el historial.</div>
+        </div>
       </div>
     </section>
 
@@ -5972,6 +5998,7 @@ document.addEventListener('keypress', e => {
 </script>
 
 <script src="/js/admin-communications.js"></script>
+<script src="/js/admin-campaign.js?v=1"></script>
 <script src="/js/cookies.js"></script>
 </body>
 </html>

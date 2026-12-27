@@ -3,7 +3,7 @@ import { escapeEmailHtml, renderEmailTemplate } from "./email.js";
 export const NEW_YEAR_2027_SUBJECT = "¡Feliz Año Nuevo 2027 de parte de HomeClick24!";
 export const NEW_YEAR_2027_IMAGE = "https://www.homeclick24.com/img/promociones/ano-nuevo-2027-brindis.gif";
 
-export function buildNewYear2027Greeting(nombre = "") {
+export function buildNewYear2027Greeting(nombre = "", unsubscribeUrl = "https://www.homeclick24.com/perfil#preferencias-comunicacion") {
   const firstName = String(nombre ?? "").trim().split(/\s+/)[0];
   const greeting = firstName ? `Hola, ${escapeEmailHtml(firstName)}:` : "¡Hola!";
   const content = `
@@ -24,7 +24,7 @@ export function buildNewYear2027Greeting(nombre = "") {
   return {
     subject: NEW_YEAR_2027_SUBJECT,
     content,
-    options: { title: "¡Feliz Año Nuevo!", automatic: false, cta: { label: "Visita HomeClick24", url: "https://www.homeclick24.com/" } }
+    options: { title: "¡Feliz Año Nuevo!", automatic: false, unsubscribeUrl, cta: { label: "Visita HomeClick24", url: "https://www.homeclick24.com/" } }
   };
 }
 

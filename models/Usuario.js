@@ -11,7 +11,7 @@ const UsuarioSchema = new mongoose.Schema({
   comunicacionesEstado: { type: String, enum: ["sin_confirmar", "autorizado", "no_autorizado"], default: "sin_confirmar" },
   comunicacionesFecha: { type: Date },
   comunicacionesVersion: { type: String },
-  comunicacionesOrigen: { type: String, enum: ["registro", "perfil", "aviso_login"] },
+  comunicacionesOrigen: { type: String, enum: ["registro", "perfil", "aviso_login", "baja_email"] },
   crmDelegationFence: { type: Number, select: false },
   publicationVersion: { type: Number, default: 0, select: false },
   desactivadoAt: { type: Date },
