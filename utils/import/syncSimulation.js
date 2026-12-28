@@ -11,6 +11,7 @@ import { buildFeedSnapshot } from "../importers/importerRegistry.js";
 import { receivedNewSnapshotValid } from "./inmowebPolicy.js";
 import { createImportBudget } from "./importBudget.js";
 import { acquireSyncLock } from "./syncLock.js";
+import { attachCrmNewCards } from "./crmNewCard.js";
 import { prepareSyncPlan, snapshotDigest, safeRunSummary, runVersions, RUN_LIFETIME_MS } from "./syncPlan.js";
 
 const safeCodes = new Set([
@@ -132,9 +133,11 @@ export function createSyncSimulator({
           usuarioId, importSourceId, sourceIdentityHash: lock.source.feedUrlHash } }));
       }
       phase = "sync-response";
-      return { ...(fetched.fetchedAt ? { feedFetchedAt: fetched.fetchedAt } : {}), ...safeRunSummary({ _id: run._id, usuarioId, importSourceId,
+      const dto = { ...(fetched.fetchedAt ? { feedFetchedAt: fetched.fetchedAt } : {}), ...safeRunSummary({ _id: run._id, usuarioId, importSourceId,
         sourceIdentityHash: lock.source.feedUrlHash, ...runVersions,
         createdAt: startedAt, expiresAt: new Date(startedAt.getTime() + RUN_LIFETIME_MS), ...final }, now(), env) };
+      if (lock.source.feedType !== "inmoweb" && simulated && snapshot.snapshotComplete) attachCrmNewCards(dto, snapshot);
+      return dto;
     } catch (error) {
       const code = safeSimulationCode(error);
       logUnexpectedSimulationError(error, phase, lock?.source?.feedType, code);

@@ -82,6 +82,7 @@
       [run.snapshotCount ?? 0, "Encontrados"],
       [run.newCount ?? 0, "Nuevos"],
       [run.duplicateReviewedCount ?? 0, "Duplicados revisados"],
+      [run.unchangedCount ?? 0, "Sin cambios"],
       [Array.isArray(run.comparisons) ? run.comparisons.length : 0, "Para revisar"]
     ]) {
       const card = document.createElement("div");
@@ -115,15 +116,20 @@
     }
     const selection = [];
     for (const row of newRows) {
-      const label = document.createElement("label");
-      label.style.display = "block";
+      const card = document.createElement("article");
+      let input;
       if (run.newImportEligible && row.importNewEligible && source.planActive && source.available !== 0) {
-        const input = document.createElement("input"); input.type = "checkbox"; input.value = row.externalId;
-        selection.push(input); label.append(input);
+        input = document.createElement("input"); input.type = "checkbox"; input.value = row.externalId;
+        selection.push(input);
       }
-      label.append(document.createTextNode(row.externalId + (row.importNewEligible ? "" : " · No habilitado para importación")));
-      output.append(label);
-      if (run.feedType === "inmoweb") window.renderInmowebNewReview?.(output, run, row.externalId,
+      if (typeof window.renderCrmNewCard === "function") {
+        window.renderCrmNewCard(card, row, input, input ? "Listo para importar" : "No habilitado para importación", run);
+      } else {
+        if (input) card.append(input);
+        card.append(document.createTextNode(row.externalId + (row.importNewEligible ? "" : " · No habilitado para importación")));
+      }
+      output.append(card);
+      if (run.feedType === "inmoweb") window.renderInmowebNewReview?.(card, run, row.externalId,
         review => api("runs/" + run.runId + (review ? "?" + new URLSearchParams(review) : "")),
         candidate => api("runs/" + run.runId + "/review-duplicate", "POST",
           { externalId: row.externalId, propiedadId: candidate.candidateId }));

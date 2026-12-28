@@ -1783,7 +1783,7 @@
     #crmDelegatedResults { margin-top: 1rem; }
     .crm-run-summary {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: .55rem;
       margin: .9rem 0 1rem;
     }
@@ -1855,6 +1855,7 @@
     html:has(#crmDelegatedDialog[open]) { overflow: hidden; }
   </style>
   <link rel="stylesheet" href="/css/crm-import-guide.css">
+  <link rel="stylesheet" href="/css/crm-new-card.css?v=1">
   <link rel="stylesheet" href="/css/admin-communications.css?v=2">
   <script src="/js/crm-import-guide.js" defer></script>
 </head>
@@ -2605,8 +2606,9 @@
   <section id="crmDelegatedResults" aria-label="Resultado de la simulación"></section>
   <p id="crmDelegatedStatus" role="status"></p>
 </dialog>
-<script src="/js/inmoweb-comparison.js?v=3"></script>
-<script src="/js/admin-crm.js?v=5"></script>
+<script src="/js/crm-new-card.js?v=1"></script>
+<script src="/js/inmoweb-comparison.js?v=4"></script>
+<script src="/js/admin-crm.js?v=6"></script>
 <script src="/js/seo-slug.js"></script>
 <script src="/js/precios.js?v=2"></script>
 <script src="/js/public-location.js?v=1"></script>

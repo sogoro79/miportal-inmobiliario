@@ -196,6 +196,8 @@ test("ordinary nine-NEW run view never queries portfolio or scores legacy candid
   const dto=await h.evaluate(null);
   assert.equal(dto.results.filter(r=>r.type==="NEW").length,9);
   assert.equal(dto.newReviews,undefined);assert.equal(h.reads(),0);
+  assert.equal(dto.results.filter(row => row.preview?.fotos === 2).length,9);
+  assert.doesNotMatch(JSON.stringify(dto.results), /https?:|descripcion|usuarioId|importSourceId/);
 });
 test("ficha needs no portfolio and non-NEW externalId is not reviewed",async()=>{
   const h=setup();

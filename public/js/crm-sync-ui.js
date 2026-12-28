@@ -229,7 +229,7 @@
     output.replaceChildren();
     const summary = document.createElement("p");
     const inmoweb = data.feedType === "inmoweb";
-    summary.textContent = inmoweb ? "Encontrados: " + data.snapshotCount + " · Nuevos: " + data.newCount : resumen(data).map(([label, value]) => `${label}: ${value || 0}`).join(" · ");
+    summary.textContent = inmoweb ? "Encontrados: " + data.snapshotCount + " · Nuevos: " + data.newCount + " · Sin cambios: " + (data.unchangedCount ?? 0) + " · Duplicados revisados: " + (data.duplicateReviewedCount ?? 0) : resumen(data).map(([label, value]) => `${label}: ${value || 0}`).join(" · ");
     if (data.feedFetchedAt && Number.isFinite(Date.parse(data.feedFetchedAt))) {
       summary.textContent += ` · Datos actualizados hace ${Math.max(0, Math.floor((Date.now() - Date.parse(data.feedFetchedAt)) / 60000))} minutos`;
     }
@@ -392,9 +392,11 @@
         // NEW is blocked for UPDATE by design; only the server's NEW eligibility applies here.
         const eligible = canImportNew && item.importNewEligible === true && !item.errors?.length &&
           (!item.reason || item.reason === "NEW_REQUIRES_MANUAL_IMPORT");
-        row.textContent = `${item.externalId || "Sin referencia"}: NEW · ${eligible ? "listo para importar" : data.newImport?.status === "completed" ? "Consulta el resultado de importación" : newMessage(expiredNow ? "RUN_EXPIRED" : data.newImportBlockedReason || item.importNewBlockCode || item.reason)}`;
+        const status = eligible ? "listo para importar" : data.newImport?.status === "completed" ? "Consulta el resultado de importación" : newMessage(expiredNow ? "RUN_EXPIRED" : data.newImportBlockedReason || item.importNewBlockCode || item.reason);
+        row.textContent = `${item.externalId || "Sin referencia"}: NEW · ${status}`;
+        let checkbox;
         if (eligible) {
-          const checkbox = document.createElement("input");
+          checkbox = document.createElement("input");
           checkbox.type = "checkbox";
           checkbox.setAttribute("aria-label", `Seleccionar nuevo anuncio ${item.externalId}`);
           newInputs.push(checkbox);
@@ -416,8 +418,9 @@
             newNotice.textContent = `${newSelected.size} nuevos seleccionados / 10`;
             newButton.disabled = newSelected.size === 0;
           });
-          row.append(checkbox);
+          if (typeof window.renderCrmNewCard !== "function") row.append(checkbox);
         }
+        window.renderCrmNewCard?.(row, item, checkbox, status, data);
       }
       if (inmoweb && item.type === "NEW") window.renderInmowebNewReview?.(row, data, item.externalId, reloadReview);
       if (canApply && item.type === "UPDATE" && item.blocked === false) {

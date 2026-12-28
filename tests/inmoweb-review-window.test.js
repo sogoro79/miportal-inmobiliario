@@ -109,3 +109,17 @@ test('long comparison fails closed if delegation is revoked or a run changes whi
     assert.equal((await h.normal()).comparisons,undefined);
   }
 });
+
+test("NEW cards remain readable after minute five without enabling import or querying the portfolio", async t => {
+  const h=await setup(t);
+  for(const age of [0,300001,1799999]) {
+    h.advance(age);
+    const dto=await h.normal();
+    assert.ok(dto.results.some(row=>row.type==="NEW" && row.preview?.fotos===2));
+    assert.equal(dto.newReviews,undefined);
+    assert.equal(h.portfolios(),0);
+    if(age>300000) assert.equal(dto.newImportEligible,false);
+  }
+  h.advance(1800000);
+  assert.ok((await h.normal()).results.every(row=>!row.preview));
+});
