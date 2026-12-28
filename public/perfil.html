@@ -116,6 +116,11 @@
 
     .btn-perfil.green { background: #7cc242; color: #fff; }
     .btn-perfil.green:hover { background: #6aad35; }
+    #guardarComunicacionesPerfil:disabled {
+      background: #e4e9e0;
+      color: #53614c;
+      cursor: not-allowed;
+    }
     .btn-perfil.outline { background: #fff; color: #1a1a1a; border: 1px solid #e0e0e0; }
     .btn-perfil.outline:hover { border-color: #7cc242; color: #7cc242; }
     .btn-perfil.red { background: #fff; color: #e53e3e; border: 1px solid #fecaca; }
@@ -1609,7 +1614,7 @@ async function gestionarSuscripcion() {
 }
 </script>
 
-<script src="/js/communication-preferences.js?v=3"></script>
+<script src="/js/communication-preferences.js?v=4"></script>
 <script src="/js/cookies.js"></script>
 
 </body>

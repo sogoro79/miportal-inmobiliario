@@ -37,7 +37,10 @@
     get("CountNo").textContent=counts.no_autorizado;
     get("CountEligible").textContent=counts.elegibles;
     const list=get("RecipientList");list.replaceChildren();
-    if(!recipients.length)list.textContent="No hay destinatarios autorizados disponibles para esta campaña.";
+    if(!recipients.length) {
+      if(!counts.autorizado) list.textContent="Todavía no hay usuarios que hayan autorizado las comunicaciones comerciales.";
+      else list.textContent="No quedan destinatarios autorizados disponibles para esta campaña. Los envíos registrados no se repiten; consulta el historial para ver sus resultados.";
+    }
     for(const user of recipients) {
       const row=document.createElement("label");row.className="communication-recipient-row";
       const input=document.createElement("input");input.type="checkbox";input.value=user.id;
@@ -60,7 +63,7 @@
   async function refresh(preserveStatus=false) {
     if(busy)return;busy=true;loaded=false;selected.clear();controls();
     if(!preserveStatus)status("Consultando destinatarios…");
-    try{render(await request("destinatarios"));if(!preserveStatus)status("Destinatarios e historial actualizados.");}
+    try{render(await request("destinatarios"));if(!preserveStatus)status(recipients.length ? "Hay usuarios autorizados pendientes de recibir esta comunicación." : "Destinatarios e historial actualizados.");}
     catch(error){status(error.message,true);}
     finally{busy=false;controls();}
   }
