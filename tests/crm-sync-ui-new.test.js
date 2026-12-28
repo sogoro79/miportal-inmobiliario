@@ -5,6 +5,7 @@ import vm from "node:vm";
 import { buildSyncSnapshot } from "../utils/import/syncSnapshot.js";
 import { prepareSyncPlan, safeRunSummary, snapshotDigest, runVersions } from "../utils/import/syncPlan.js";
 
+const commonCard = fs.readFileSync(new URL("../public/js/crm-new-card.js", import.meta.url), "utf8");
 const script = fs.readFileSync(new URL("../public/js/crm-sync-ui.js", import.meta.url), "utf8");
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
 const preview = (count = 1) => ({ runId: "own-run", status: "simulated", applyEligible: true,
@@ -27,7 +28,7 @@ const descendants = node => [node, ...node.children.flatMap(descendants)];
 const text = node => descendants(node).map(item => item.textContent).join("\n");
 const checkboxes = output => descendants(output).filter(item => item.type === "checkbox");
 const select = input => { input.checked = true; input.listeners.change(); };
-async function harness({ data = preview(), post = success, simulate, source, latest, autoSimulate = true,
+async function harness({ data = preview(), post = success, simulate, source, latest, autoSimulate = true, sharedCards = false,
   get = () => response({ ...preview(), newImportEligible: false, newImport: receipt() }), confirmation = true } = {}) {
   const elements = new Map(), calls = [], confirmations = [];
   const document = { createElement: element, getElementById(id) {
@@ -48,6 +49,7 @@ async function harness({ data = preview(), post = success, simulate, source, lat
       if (path === "enroll") return response({ alreadyEnrolled: false });
       assert.fail(`Unexpected request: ${path}`);
     } });
+  if (sharedCards) vm.runInContext(commonCard, context);
   vm.runInContext(script, context);
   context.window.HomeClickCrmSync.iniciar(() => "test-token");
   await new Promise(resolve => setImmediate(resolve));
@@ -252,7 +254,7 @@ test("responsive profile keeps wrapped content, bounded buttons and cache versio
   const html = fs.readFileSync(new URL("../public/perfil.html", import.meta.url), "utf8");
   assert.match(html, /crm-sync-results[^}]*overflow-wrap: anywhere/);
   assert.match(html, /crm-sync-results \.btn-perfil[^}]*max-width: 100%; white-space: normal/);
-  assert.match(html, /crm-sync-ui\.js\?v=16/);
+  assert.match(html, /crm-sync-ui\.js\?v=17/);
 });
 
 for (const publicable of [true, false]) test(`real snapshot -> safe summary -> UI: publicable=${publicable}`, async () => {
@@ -475,4 +477,17 @@ test("restored snapshot expiring while page is open blocks NEW before POST", asy
   await h.button.listeners.click();
   assert.equal(h.calls.filter(c => c.method === "POST").length, 0);
   assert.equal(h.button.disabled, true);
+});
+
+test("profile uses the shared card and keeps the selected external ID for import", async () => {
+  const data=preview();
+  data.results[0].preview={titulo:"Casa de prueba",referencia:"CH-1",precio:2000,fotos:4};
+  const h=await harness({data,sharedCards:true});
+  assert.match(text(h.output),/Casa de prueba/);
+  assert.match(text(h.output),/Fotos del CRM/);
+  assert.equal(checkboxes(h.output).length,1);
+  select(checkboxes(h.output)[0]);
+  assert.equal(h.button.disabled,false);
+  await h.button.listeners.click();
+  assert.ok(h.calls.some(call=>call.path==="import-new" && call.body.externalIds[0]==="NEW-1"));
 });

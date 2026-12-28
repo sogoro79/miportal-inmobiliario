@@ -1,3 +1,4 @@
+import { attachCrmNewCards } from "./crmNewCard.js";
 import { newReviewDeadline } from "./inmowebReviewWindow.js";
 import { readInmowebNewReviews } from "./inmowebNewReview.js";
 import { readInmowebComparisons } from "./inmowebComparison.js";
@@ -87,14 +88,19 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
     if (!evidence && providerSnapshots.readNewReview && sameSource(run, source, owner) && reusable(run) &&
         (!(run.actorAdminId || run.delegationId || delegation) || matchesDelegatedRun(run, delegation)) &&
         +now() < newReviewDeadline(run) &&
-        run.plan.some(entry => entry.propiedadId && !["INVALID", "MISSING"].includes(entry.type))) {
+        run.plan.some(entry => (!reviewRequest && entry.type === "NEW") || (entry.propiedadId && !["INVALID", "MISSING"].includes(entry.type)))) {
       try {
         if (delegation) await delegation.assert(source);
         const comparisonEvidence = await providerSnapshots.readNewReview({ run, usuarioId: owner, source });
         const until = Math.min(newReviewDeadline(run, comparisonEvidence.fetchedAt), +new Date(comparisonEvidence.reviewExpiresAt));
         if (!(+now() < until) || !receivedNewSnapshotValid(comparisonEvidence.snapshot) ||
             snapshotDigest(comparisonEvidence.snapshot) !== run.snapshotDigest) throw new Error("Unavailable comparison");
-        const reviews = await readInmowebComparisons(run, comparisonEvidence.snapshot, PropiedadModel);
+        const hasComparison = run.plan.some(entry => entry.propiedadId && !["INVALID", "MISSING"].includes(entry.type));
+        let reviews;
+        if (hasComparison) {
+          try { reviews = await readInmowebComparisons(run, comparisonEvidence.snapshot, PropiedadModel); }
+          catch { reviews = undefined; }
+        }
         const currentSource = await sourceFor(owner);
         let query = ImportSyncRunModel.findOne({ _id: run._id, usuarioId: owner });
         if (query?.select) query = query.select("+plan");
@@ -106,10 +112,12 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
             (!(currentRun.actorAdminId || currentRun.delegationId || delegation) || matchesDelegatedRun(currentRun, delegation)) &&
             currentRun.snapshotDigest === run.snapshotDigest &&
             JSON.stringify(currentRun.plan) === JSON.stringify(run.plan) &&
-            newReviewDeadline(currentRun) === newReviewDeadline(run) && +now() < until &&
-            Array.isArray(reviews)) {
-          dto.comparisons = reviews;
-          dto.comparisonReviewExpiresAt = new Date(until).toISOString();
+            newReviewDeadline(currentRun) === newReviewDeadline(run) && +now() < until) {
+          if (Array.isArray(reviews)) {
+            dto.comparisons = reviews;
+            dto.comparisonReviewExpiresAt = new Date(until).toISOString();
+          }
+          attachCrmNewCards(dto, comparisonEvidence.snapshot, { inmoweb: true });
         }
       } catch { /* No refetch, mutation, or refreshed import authorization. */ }
     }
@@ -149,6 +157,7 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
     dto.snapshotState = evidence ? "valid" : "unavailable";
     if (evidence) {
       if (providerSnapshots.readNewReview) dto.newReviewExpiresAt = new Date(newReviewDeadline(run, evidence.fetchedAt)).toISOString();
+      attachCrmNewCards(dto, evidence.snapshot, { inmoweb: true });
       dto.feedFetchedAt = evidence.fetchedAt;
       dto.snapshotExpiresAt = evidence.expiresAt;
     }

@@ -1,0 +1,40 @@
+.crm-new-card {
+  list-style: none;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: .65rem 0;
+  padding: clamp(.8rem, 2vw, 1.15rem);
+  border: 1px solid #dfe8db;
+  border-radius: 12px;
+  background: #fff;
+  color: #233127;
+  overflow-wrap: anywhere;
+}
+#crmSyncResults ul:has(> .crm-new-card) { padding-inline-start: 0; }
+.crm-new-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: .8rem; flex-wrap: wrap; }
+.crm-new-card-heading { flex: 1 1 220px; min-width: 0; }
+.crm-new-card .crm-new-card-reference { font-weight: 700; font-size: .79rem; color: #4a713c; margin: 0 0 .25rem; }
+.crm-new-card .crm-new-card-title { margin: 0; font-size: 1.03rem; line-height: 1.4; font-weight: 750; color: #223128; }
+.crm-new-card .crm-new-card-location { margin: .35rem 0; font-size: .86rem; color: #59665a; }
+.crm-new-card-selection { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid #dce8d3; padding: .5rem .65rem; border-radius: 8px; cursor: pointer; font-weight: 650; }
+.crm-new-card .crm-new-card-selection input[type="checkbox"] { margin: 0; width: 18px; height: 18px; accent-color: #609f34; }
+.crm-new-card-facts { margin: .65rem 0; }
+.crm-new-card .crm-new-card-price { font-size: 1.35rem; color: #356d24; display: block; margin: .2rem 0 .5rem; }
+.crm-new-card-metrics { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; }
+.crm-new-card-metric { background: #f5f8f2; border-radius: 7px; padding: .35rem .65rem; min-width: 4.5rem; }
+.crm-new-card-metric dt { color: #5b6957; font-size: .72rem; }
+.crm-new-card-metric dd { color: #263c24; margin: 0; font-weight: 700; font-size: .95rem; }
+.crm-new-card .crm-new-card-extras { color: #45683b; font-size: .85rem; margin: .55rem 0 0; }
+.crm-new-card .crm-new-card-status { font-size: .82rem; margin: .55rem 0; color: #5c6659; }
+.crm-new-card .crm-new-card-status.ready { color: #386e29; font-weight: 650; }
+.crm-new-card .crm-new-review-actions { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; margin-top: .65rem; }
+.crm-new-card .crm-new-review-actions button { margin: 0; white-space: normal; max-width: 100%; }
+.crm-new-card .crm-new-review-detail { margin-top: .6rem; }
+.crm-new-card .crm-new-review-detail:empty { display: none; }
+.crm-new-card .crm-new-review-detail p { margin: .35rem 0; }
+@media (max-width: 480px) {
+  .crm-new-card-heading { flex-basis: 100%; }
+  .crm-new-card .crm-new-review-actions { align-items: stretch; }
+  .crm-new-card .crm-new-review-actions button { flex: 1 1 100%; }
+}
+.crm-new-card-selection:has(input:disabled) { opacity: .6; cursor: default; }

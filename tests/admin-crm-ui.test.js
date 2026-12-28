@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
+const commonCard = fs.readFileSync(new URL("../public/js/crm-new-card.js", import.meta.url), "utf8");
 const script = fs.readFileSync(new URL("../public/js/admin-crm.js", import.meta.url), "utf8");
 const html = fs.readFileSync(new URL("../public/admin.html", import.meta.url), "utf8");
 function element(tag) {
@@ -23,7 +24,7 @@ test("admin opens the target's CRM, simulates without importing, and confirms se
     source: { nombre: "Titular ficticio", provider: "inmoweb", sourceConfigured: true, active: true, authorized: true,
       grantActive: true, planActive: true, plan: "pro", available: 2, feedUrlMasked: "https://example.test/..." },
     simulate: { runId: "run", snapshotCount: 2, newCount: 2, newImportEligible: true, expiresAt: date, snapshotExpiresAt: date,
-      results: [{ type: "NEW", externalId: "ALLOW", importNewEligible: true }, { type: "NEW", externalId: "DENY", importNewEligible: false }] },
+      results: [{ type: "NEW", externalId: "ALLOW", importNewEligible: true, preview: { titulo:"Casa de prueba", referencia:"CH-1", precio:2000 } }, { type: "NEW", externalId: "DENY", importNewEligible: false }] },
     "import-new": { newImport: { status: "completed", counts: { imported: 1 } } }
   };
   const context = vm.createContext({ window: {}, document, adminToken: "admin-test-token", Date,
@@ -34,13 +35,18 @@ test("admin opens the target's CRM, simulates without importing, and confirms se
       calls.push([path.split("/").at(-1), opts.body && JSON.parse(opts.body)]);
       return { ok: true, json: async () => responses[calls.at(-1)[0]] };
     } });
+  context.document.createElement = tag => Object.assign(element(tag), { setAttribute() {} });
+  vm.runInContext(commonCard, context);
   vm.runInContext(script, context);
   await context.window.abrirCrmDelegado("target");
   assert.equal(get("Target").textContent, "Estás importando inmuebles para: Titular ficticio");
   assert.deepEqual(calls.map(c => c[0]), ["source"]);
   await get("Simulate").onclick();
   const rows = get("Results").children;
-  const inputs = rows.flatMap(row => row.children).filter(item => item.tag === "input");
+  const flatten = node => [node, ...node.children.flatMap(flatten)];
+  const nodes = rows.flatMap(flatten);
+  assert.ok(nodes.some(node => node.textContent === "Casa de prueba"));
+  const inputs = nodes.filter(item => item.tag === "input");
   assert.deepEqual(inputs.map(input => input.value), ["ALLOW"]);
   inputs[0].checked = true;
   await rows.find(el => el.textContent === "Importar seleccionados").onclick();

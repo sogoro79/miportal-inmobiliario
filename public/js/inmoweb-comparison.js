@@ -23,8 +23,10 @@
   }
   window.renderInmowebNewReview = (output, run, externalId, reload, markDuplicate) => {
     const box = document.createElement("div");
+    box.className = "crm-new-review-actions";
     output.append(box);
     const detail = document.createElement("div");
+    detail.className = "crm-new-review-detail";
     detail.setAttribute("aria-live", "polite");
     const unavailable = () => {
       detail.replaceChildren();
@@ -85,7 +87,7 @@
         finally { buttons.forEach(b => { b.disabled = false; }); }
       };
     }
-    box.append(detail);
+    output.append(detail);
     if (Date.now() < expires) setTimeout(unavailable, Math.max(0, expires - Date.now() + 1));
   };
   window.renderInmowebComparisons = (output, run, reload, applyChange, refreshSimulation) => {
