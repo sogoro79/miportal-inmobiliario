@@ -38,3 +38,25 @@
   .crm-new-card .crm-new-review-actions button { flex: 1 1 100%; }
 }
 .crm-new-card-selection:has(input:disabled) { opacity: .6; cursor: default; }
+
+/* Duplicate candidates are separate cards, with a readable per-field comparison. */
+.crm-duplicate-card { margin: .85rem 0; padding: clamp(.55rem, 1.5vw, .95rem); border: 1px solid #dfe8db; border-radius: 10px; background: #fcfdfb; min-width: 0; }
+.crm-duplicate-card h6 { color: #233127; line-height: 1.45; font-size: .96rem; margin: 0 0 .7rem; }
+.crm-duplicate-table { width: 100%; max-width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .82rem; text-align: left; }
+.crm-duplicate-table th, .crm-duplicate-table td { border-bottom: 1px solid #e8eee5; padding: .5rem .35rem; text-align: left; vertical-align: middle; overflow-wrap: anywhere; color: #29372a; white-space: normal; }
+.crm-duplicate-table thead th { background: #f0f5ed; color: #40563b; font-size: .76rem; font-weight: 750; }
+.crm-duplicate-table th:first-child { width: 26%; }
+.crm-duplicate-table th:last-child { width: 22%; }
+.crm-duplicate-table tbody th { font-weight: 650; }
+.crm-duplicate-table .crm-duplicate-state { font-size: .76rem; font-weight: 700; }
+.crm-duplicate-table .crm-duplicate-state.same { color: #316b25; background: #edf5e9; }
+.crm-duplicate-table .crm-duplicate-state.different { color: #935216; background: #fff2df; }
+.crm-duplicate-table .crm-duplicate-state.unknown { color: #58625a; background: #f3f4f3; }
+.crm-duplicate-signals { margin: .8rem 0; font-size: .82rem; }
+.crm-duplicate-signals summary { cursor: pointer; color: #455843; font-weight: 700; }
+.crm-duplicate-card .crm-duplicate-mark { display: block; margin-top: .75rem; max-width: 100%; white-space: normal; }
+@media (max-width: 480px) {
+  .crm-duplicate-table { font-size: .73rem; }
+  .crm-duplicate-table th, .crm-duplicate-table td { padding: .42rem .2rem; }
+  .crm-duplicate-table thead th, .crm-duplicate-table .crm-duplicate-state { font-size: .68rem; }
+}

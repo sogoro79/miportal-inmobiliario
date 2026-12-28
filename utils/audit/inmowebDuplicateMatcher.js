@@ -1,6 +1,8 @@
 // Local evidence only. Scores are ranking points, not calibrated probabilities.
 const normalize = value => String(value ?? "").normalize("NFD").replace(/\p{M}/gu, "")
   .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Share the matcher's text normalization with the presentation, without changing scoring.
+export { normalize as normalizeDuplicateValue };
 const safe = value => String(value ?? "").replace(/<[^>]*>/g, " ")
   .replace(/(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+|\S+@\S+|\S*[?&=]\S*/gi, "[omitido]")
   .replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 200);

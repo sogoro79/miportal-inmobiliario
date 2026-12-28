@@ -21,6 +21,53 @@
     parent.append(node);
     return node;
   }
+  const comparisonFields = { precio: "Precio", tipoOperacion: "Operación", tipoInmueble: "Tipo de inmueble",
+    localidad: "Localidad", provincia: "Provincia", habitaciones: "Dormitorios", banos: "Baños",
+    superficie: "Superficie construida", superficieParcela: "Parcela", piscina: "Piscina", terraza: "Terraza", garaje: "Garaje" };
+  const comparisonStates = { same: "Coincide", different: "Diferente", unknown: "No comparable" };
+  function comparisonValue(value, field) {
+    if (value == null || (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean")) return "No informado";
+    if (field === "superficieParcela") return value + " m²";
+    return format({ kind: "value", value }, field);
+  }
+  function duplicateCard(parent, candidate, reference) {
+    const card = document.createElement("article");
+    card.className = "crm-duplicate-card";
+    parent.append(card);
+    append(card, "h6", [candidate.reference, candidate.title].filter(Boolean).join(" · ") || "Anuncio existente");
+    const rows = Array.isArray(candidate.comparison) ? candidate.comparison.filter(row =>
+      row && Object.hasOwn(comparisonFields, row.field) && Object.hasOwn(comparisonStates, row.state)) : [];
+    if (rows.length) {
+      const table = document.createElement("table");
+      table.className = "crm-duplicate-table";
+      table.setAttribute("aria-label", "Comparación de datos del CRM y HomeClick24");
+      const head = document.createElement("thead"), header = document.createElement("tr");
+      for (const label of ["Característica", "Nuevo · CRM" + (reference ? " (" + reference + ")" : ""), "En HomeClick24", "Resultado"]) {
+        const cell = append(header, "th", label);
+        cell.setAttribute("scope", "col");
+      }
+      head.append(header); table.append(head);
+      const body = document.createElement("tbody");
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+        const field = append(tr, "th", comparisonFields[row.field]);
+        field.setAttribute("scope", "row");
+        append(tr, "td", comparisonValue(row.crm, row.field));
+        append(tr, "td", comparisonValue(row.home, row.field));
+        const result = append(tr, "td", comparisonStates[row.state]);
+        result.className = "crm-duplicate-state " + row.state;
+        body.append(tr);
+      }
+      table.append(body); card.append(table);
+    } else append(card, "p", "Comparación por campos no disponible. Consulta los indicios del detector.");
+    const signals = document.createElement("details");
+    signals.className = "crm-duplicate-signals";
+    append(signals, "summary", "Indicios del detector · puntuación interna: " + candidate.score);
+    append(signals, "p", "Coincidencias: " + (candidate.evidence?.join("; ") || "Ninguna detectada."));
+    append(signals, "p", "Contradicciones: " + (candidate.contradictions?.join("; ") || "Ninguna detectada en los datos comparables."));
+    card.append(signals);
+    return card;
+  }
   window.renderInmowebNewReview = (output, run, externalId, reload, markDuplicate) => {
     const box = document.createElement("div");
     box.className = "crm-new-review-actions";
@@ -58,26 +105,32 @@
             }
           } else {
             append(detail, "h5", "Posibles coincidencias");
-            append(detail, "p", "Ayuda para revisión humana. El score no es una probabilidad ni una autorización para importar.");
+            append(detail, "p", "Compara los datos de cada candidato. Las coincidencias no demuestran que sea el mismo inmueble; la puntuación del detector no es una probabilidad.");
+            const markButtons = [];
             if (fresh.incomplete) append(detail, "p", "Revisión parcial: algunas propiedades no se pudieron comparar.");
             if (!fresh.candidates.length && !fresh.incomplete) append(detail, "p", "No se han encontrado coincidencias fuertes en la cartera actual.");
             for (const candidate of fresh.candidates) {
-              append(detail, "strong", [candidate.reference, candidate.title].filter(Boolean).join(" · "));
-              append(detail, "p", "Score interno: " + candidate.score);
-              append(detail, "p", "Coincidencias: " + candidate.evidence.join("; "));
-              append(detail, "p", "Contradicciones: " + (candidate.contradictions.join("; ") || "Ninguna detectada en los datos comparables."));
+              const card = duplicateCard(detail, candidate, fresh.fields?.referencia);
               if (typeof markDuplicate === "function" && candidate.candidateId) {
-                const mark = append(detail, "button", "Marcar como duplicado revisado");
+                const mark = append(card, "button", "Marcar como duplicado revisado");
                 mark.type = "button";
+                mark.className = "crm-duplicate-mark";
+                markButtons.push(mark);
                 mark.onclick = async () => {
-                  mark.disabled = true;
+                  if (mark.disabled) return;
+                  if (!(Date.now() < Math.min(expires, currentExpiry))) return unavailable();
+                  if (typeof confirm === "function" && !confirm("¿Confirmas que el inmueble nuevo y este anuncio existente son el mismo? Se guardará la revisión como duplicado; no se modificará el anuncio publicado.")) return;
+                  markButtons.forEach(b => { b.disabled = true; });
+                  buttons.forEach(b => { b.disabled = true; });
                   try {
                     await markDuplicate(candidate);
                     detail.replaceChildren();
                     append(detail, "p", "Duplicado revisado guardado. Vuelve a simular para separarlo de los anuncios nuevos.");
                   } catch {
-                    mark.disabled = false;
-                    append(detail, "p", "No se pudo guardar la revisión. Vuelve a simular y comprueba el candidato.");
+                    markButtons.forEach(b => { b.disabled = false; });
+                    append(card, "p", "No se pudo guardar la revisión. Vuelve a simular y comprueba el candidato.");
+                  } finally {
+                    buttons.forEach(b => { b.disabled = false; });
                   }
                 };
               }
