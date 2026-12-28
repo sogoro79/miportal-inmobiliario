@@ -69,3 +69,43 @@ test('clock expiring during candidate query discards result and delegation revok
   assert.equal((await h.review(undefined,'duplicates')).newReviews,undefined);
  }
 });
+
+test('existing-property comparison is read-only through minute 30; import stays expired', async t => {
+  const h=await setup(t);
+  const local={...snap.properties[0].data,_id:'507f1f77bcf86cd799439014',source:'crm',
+    usuarioId:h.run.usuarioId,importSourceId:h.run.importSourceId,contentRevision:5,precio:1};
+  Object.assign(h.run,prepareSyncPlan(snap,[local]));
+  h.options.PropiedadModel.find=()=>q([local]);
+  const before=structuredClone([...h.db.docs.values()]);
+  for(const age of [0,300000,300001,1200001,1799999]){
+    h.advance(age);
+    const dto=await h.normal();
+    assert.ok(dto.comparisons?.some(row=>row.changes?.some(c=>c.field==='precio')));
+    assert.equal(+new Date(dto.comparisonReviewExpiresAt),h.initial+1800000);
+    if(age>300000){
+      assert.equal(dto.snapshotState,'unavailable');
+      assert.equal(dto.newImportEligible,false);
+      await assert.rejects(()=>h.snapshots.get(h.args),{code:SNAPSHOT_REQUIRED});
+    }
+  }
+  h.advance(1800000);
+  assert.equal((await h.normal()).comparisons,undefined);
+  assert.deepEqual([...h.db.docs.values()],before);
+  assert.equal(h.db.effects.inserts,1);
+});
+test('long comparison fails closed if delegation is revoked or a run changes while reading',async t=>{
+  for(const mode of ['revoked','changed','expired']){
+    const h=await setup(t);
+    const local={...snap.properties[0].data,_id:'507f1f77bcf86cd799439014',source:'crm',
+      usuarioId:h.run.usuarioId,importSourceId:h.run.importSourceId,contentRevision:5,precio:1};
+    Object.assign(h.run,prepareSyncPlan(snap,[local]));
+    h.advance(600000);
+    h.options.PropiedadModel.find=()=>{
+      if(mode==='revoked')h.revoke();
+      if(mode==='changed')h.options.ImportSyncRunModel.findOne=()=>q({...h.run,status:'completed'});
+      if(mode==='expired')h.advance(1800000);
+      return q([local]);
+    };
+    assert.equal((await h.normal()).comparisons,undefined);
+  }
+});

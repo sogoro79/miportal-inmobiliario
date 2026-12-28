@@ -88,17 +88,46 @@
     box.append(detail);
     if (Date.now() < expires) setTimeout(unavailable, Math.max(0, expires - Date.now() + 1));
   };
-  window.renderInmowebComparisons = (output, run, reload, applyChange) => {
+  window.renderInmowebComparisons = (output, run, reload, applyChange, refreshSimulation) => {
     const section = document.createElement("section");
     section.className = "crm-results-section";
     output.append(section);
     append(section, "h4", "Actualizados · para revisar");
     const rows = document.createElement("div");
     section.append(rows);
-    const unavailable = () => { rows.replaceChildren(); append(rows, "p", "Revisión desactualizada o no disponible."); };
-    const expires = Math.min(Date.parse(run.snapshotExpiresAt), Date.parse(run.expiresAt));
-    if (!Array.isArray(run.comparisons) || !(expires >= Date.now())) unavailable();
+    const reviewExpiry = data => data.comparisonReviewExpiresAt ? Date.parse(data.comparisonReviewExpiresAt)
+      : Math.min(Date.parse(data.snapshotExpiresAt), Date.parse(data.expiresAt));
+    const reviewValid = (data, time = Date.now()) => data.comparisonReviewExpiresAt
+      ? time < reviewExpiry(data) : time <= reviewExpiry(data);
+    const writeExpiry = data => Math.min(Date.parse(data.snapshotExpiresAt), Date.parse(data.expiresAt));
+    const writeValid = data => data.snapshotState !== "unavailable" && Date.now() <= Date.parse(data.snapshotExpiresAt) &&
+      Date.now() < Date.parse(data.expiresAt);
+    const refresh = parent => {
+      if (typeof refreshSimulation !== "function") return;
+      const button = append(parent, "button", "Actualizar simulación");
+      button.type = "button";
+      button.onclick = async () => {
+        button.disabled = true;
+        try { await refreshSimulation(); }
+        finally { button.disabled = false; }
+      };
+    };
+    const unavailable = () => {
+      rows.replaceChildren();
+      append(rows, "p", "La revisión ha caducado o ya no está disponible. Actualiza la simulación para consultar las diferencias.");
+      refresh(rows);
+    };
+    const expires = reviewExpiry(run);
+    if (!Array.isArray(run.comparisons) || !reviewValid(run)) unavailable();
     else {
+      if (run.comparisonReviewExpiresAt) {
+        const notice = append(rows, "p", "Puedes consultar las diferencias durante 30 minutos desde la captura. Para aplicar cambios o importar, los datos deben tener como máximo 5 minutos.");
+        if (!writeValid(run)) notice.textContent = "Revisión disponible solo para consulta. Actualiza la simulación antes de aplicar cambios o importar.";
+        refresh(rows);
+        if (writeValid(run)) setTimeout(() => {
+          notice.textContent = "Revisión disponible solo para consulta. Actualiza la simulación antes de aplicar cambios o importar.";
+        }, Math.max(0, writeExpiry(run) - Date.now() + 1));
+      }
       if (!run.comparisons.length) append(rows, "p", "Sin diferencias verificables en esta revisión.");
       for (const row of run.comparisons) {
         const card = document.createElement("article");
@@ -119,13 +148,15 @@
           detail.replaceChildren();
           button.disabled = true;
           try {
-            if (!(expires >= Date.now())) return unavailable();
+            if (!reviewValid(run)) return unavailable();
             const current = await reload();
             const fresh = current.comparisons?.find(r => r.externalId === row.externalId);
-            if (!current.comparisons || !(expires >= Date.now())) return unavailable();
+            if (current.runId !== run.runId || !Array.isArray(current.comparisons) ||
+                !reviewValid(run) || !reviewValid(current)) return unavailable();
             if (!fresh || fresh.stale || fresh.unavailable) {
               card.replaceChildren();
               append(card, "p", row.externalId + " · Revisión desactualizada");
+              refresh(card);
               return;
             }
             const allowed = new Set(["precio", "titulo", "descripcion", "habitaciones", "banos", "superficie", "tipoOperacion", "garaje", "piscina", "terraza"]);
@@ -154,10 +185,14 @@
               append(detail, "p", labels[field] + ": " + value);
               const descriptionReviewable = field !== "descripcion" || !(local.redacted || crm.redacted);
               if (allowed.has(field) && descriptionReviewable && typeof applyChange === "function" &&
+                  writeValid(run) && writeValid(current) &&
                   Number.isSafeInteger(fresh.expectedContentRevision ?? row.expectedContentRevision)) {
                 const apply = append(detail, "button", "Aplicar " + labels[field]);
                 apply.type = "button";
+                const expireApply = () => { apply.disabled = true; apply.textContent = "Actualiza la simulación para aplicar " + labels[field]; };
+                setTimeout(expireApply, Math.max(0, Math.min(writeExpiry(run), writeExpiry(current)) - Date.now() + 1));
                 apply.onclick = async () => {
+                  if (!writeValid(run) || !writeValid(current)) return expireApply();
                   apply.disabled = true;
                   try {
                     const revision = fresh.expectedContentRevision ?? row.expectedContentRevision;
@@ -165,7 +200,8 @@
                     detail.replaceChildren();
                     append(detail, "p", "Cambio aplicado. Vuelve a simular antes de aplicar otro cambio.");
                   } catch {
-                    apply.disabled = false;
+                    if (writeValid(run) && writeValid(current)) apply.disabled = false;
+                    else expireApply();
                     append(detail, "p", "No se pudo aplicar el cambio. Vuelve a simular y revisa de nuevo.");
                   }
                 };
@@ -175,7 +211,7 @@
           finally { button.disabled = false; }
         };
       }
-      if (run.comparisons.length) setTimeout(unavailable, Math.max(0, expires - Date.now() + 1));
+      if (run.comparisons.length || run.comparisonReviewExpiresAt) setTimeout(unavailable, Math.max(0, expires - Date.now() + 1));
     }
     append(section, "h4", "Desaparecidos");
     append(section, "p", "No evaluable: InmoWeb no garantiza el envío del catálogo completo. HomeClick24 no ocultará ningún anuncio por no aparecer en una consulta.");

@@ -77,7 +77,41 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
       catch { reviews = undefined; }
       if (delegation) await delegation.assert(source);
       if (+now() > +new Date(evidence.expiresAt) || +now() >= +new Date(run.expiresAt)) evidence = undefined;
-      else dto.comparisons = reviews;
+      else {
+        dto.comparisons = reviews;
+        if (Array.isArray(reviews) && providerSnapshots.readNewReview && Number.isFinite(newReviewDeadline(run, evidence.fetchedAt)))
+          dto.comparisonReviewExpiresAt = new Date(newReviewDeadline(run, evidence.fetchedAt)).toISOString();
+      }
+    }
+    // Optional, longer read-only comparison. Never assign this evidence to the import path.
+    if (!evidence && providerSnapshots.readNewReview && sameSource(run, source, owner) && reusable(run) &&
+        (!(run.actorAdminId || run.delegationId || delegation) || matchesDelegatedRun(run, delegation)) &&
+        +now() < newReviewDeadline(run) &&
+        run.plan.some(entry => entry.propiedadId && !["INVALID", "MISSING"].includes(entry.type))) {
+      try {
+        if (delegation) await delegation.assert(source);
+        const comparisonEvidence = await providerSnapshots.readNewReview({ run, usuarioId: owner, source });
+        const until = Math.min(newReviewDeadline(run, comparisonEvidence.fetchedAt), +new Date(comparisonEvidence.reviewExpiresAt));
+        if (!(+now() < until) || !receivedNewSnapshotValid(comparisonEvidence.snapshot) ||
+            snapshotDigest(comparisonEvidence.snapshot) !== run.snapshotDigest) throw new Error("Unavailable comparison");
+        const reviews = await readInmowebComparisons(run, comparisonEvidence.snapshot, PropiedadModel);
+        const currentSource = await sourceFor(owner);
+        let query = ImportSyncRunModel.findOne({ _id: run._id, usuarioId: owner });
+        if (query?.select) query = query.select("+plan");
+        if (query?.lean) query = query.lean();
+        const currentRun = await query;
+        if (delegation) await delegation.assert(currentSource);
+        if (sameSource(run, currentSource, owner) && currentRun && String(currentRun._id) === String(run._id) && reusable(currentRun) &&
+            sameSource(currentRun, currentSource, owner) &&
+            (!(currentRun.actorAdminId || currentRun.delegationId || delegation) || matchesDelegatedRun(currentRun, delegation)) &&
+            currentRun.snapshotDigest === run.snapshotDigest &&
+            JSON.stringify(currentRun.plan) === JSON.stringify(run.plan) &&
+            newReviewDeadline(currentRun) === newReviewDeadline(run) && +now() < until &&
+            Array.isArray(reviews)) {
+          dto.comparisons = reviews;
+          dto.comparisonReviewExpiresAt = new Date(until).toISOString();
+        }
+      } catch { /* No refetch, mutation, or refreshed import authorization. */ }
     }
     if (reviewRequest && sameSource(run, source, owner) && reusable(run) &&
         (!(run.actorAdminId || run.delegationId || delegation) || matchesDelegatedRun(run, delegation)) &&
