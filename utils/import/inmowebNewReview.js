@@ -1,4 +1,5 @@
 import { duplicateCandidates } from "../audit/inmowebDuplicateMatcher.js";
+import { duplicateComparisonRows } from "./crmDuplicateComparison.js";
 
 const text = value => String(value ?? "").replace(/<[^>]*>/g, " ")
   .replace(/(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+|\S+@\S+|\S*[?&=]\S*/gi, "[omitido]")
@@ -8,7 +9,7 @@ const strings = ["externalId", "referencia", "titulo", "tipoOperacion", "tipoInm
 const numbers = ["precio", "habitaciones", "banos", "superficie", "superficieParcela"];
 const features = ["garaje", "piscina", "terraza"];
 const projection = ["usuarioId", "source", "importSourceId", "referencia", "titulo", "descripcion",
-  "precio", "localidad", "provincia", "superficie", "superficieParcela", "habitaciones", "banos",
+  "precio", "localidad", "provincia", "superficie", "superficieParcela", "habitaciones", "habitacionesEstado", "banos",
   "imagenes", "tipoInmueble", "tipoOperacion", "piscina", "terraza", "garaje", "ubicacionPublica"].join(" ");
 
 export function parseNewReviewQuery(query = {}) {
@@ -25,7 +26,8 @@ export async function readInmowebNewReviews(run, snapshot, PropiedadModel, reque
   // No visibility, source, age or CRM filter: include the whole owner's portfolio.
   const all = request.review === "duplicates"
     ? await PropiedadModel.find({ usuarioId: run.usuarioId }).select(projection).lean() : [];
-  const existing = all.filter(p => String(p.usuarioId) === String(run.usuarioId));
+  const existing = all.filter(p => p && String(p.usuarioId) === String(run.usuarioId));
+  const byId = new Map(existing.map(property => [String(property._id), property]));
   return entries.flatMap(entry => {
     const records = snapshot.properties.filter(record => record.data.externalId === entry.externalId);
     if (records.length !== 1) return [];
@@ -41,7 +43,12 @@ export async function readInmowebNewReviews(run, snapshot, PropiedadModel, reque
     let skipped = 0;
     const candidates = request.review === "duplicates"
       ? duplicateCandidates(incoming, existing, run.importSourceId, () => { skipped++; })
-        .map(candidate => ({ ...candidate, reference: text(candidate.reference), title: text(candidate.title) }))
+        .map(candidate => {
+          const result = { ...candidate, reference: text(candidate.reference), title: text(candidate.title) };
+          try { result.comparison = duplicateComparisonRows(fields, byId.get(candidate.candidateId)); }
+          catch { skipped++; }
+          return result;
+        })
       : undefined;
     // Descriptions/images are used internally by the matcher, never returned.
     return [{ externalId: text(entry.externalId), fields, ...(candidates && { candidates, incomplete: skipped > 0 }) }];

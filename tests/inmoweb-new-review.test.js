@@ -50,6 +50,8 @@ test("NEW ficha from bound evidence, manual hidden candidate, no writes or URLs"
   assert.equal(review.candidates.length, 1);
   assert.ok(review.candidates[0].evidence.includes("mismo precio"));
   assert.deepEqual(review.candidates[0].contradictions, []);
+  assert.deepEqual(review.candidates[0].comparison.find(row => row.field === "precio"),
+    { field: "precio", crm: data.precio, home: data.precio, state: "same" });
   assert.doesNotMatch(JSON.stringify(dto.newReviews), /https?:|<properties|descripcion|usuarioId|importSourceId|_id|encryptedSnapshot/);
   assert.deepEqual([h.run,h.properties], before);
   assert.equal(h.snapshotReads(),1);

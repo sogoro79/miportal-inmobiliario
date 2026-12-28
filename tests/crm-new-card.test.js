@@ -54,7 +54,7 @@ test("common card renders real facts and the original selection, no image reques
 test("both real pages load common JS and CSS before their CRM scripts",()=>{
   for(const [page,script] of [["admin.html","admin-crm.js"],["perfil.html","crm-sync-ui.js"]]){
     const html=fs.readFileSync(new URL("../public/"+page,import.meta.url),"utf8");
-    assert.ok(html.includes("/css/crm-new-card.css?v=1"));
+    assert.ok(html.includes("/css/crm-new-card.css?v=2"));
     assert.ok(html.indexOf("/js/crm-new-card.js?v=1")>=0);
     assert.ok(html.indexOf("/js/crm-new-card.js?v=1")<html.indexOf("/js/"+script));
     const code=fs.readFileSync(new URL("../public/js/"+script,import.meta.url),"utf8");
