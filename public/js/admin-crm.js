@@ -72,7 +72,8 @@
     renderNew(run, output);
     if (run.feedType === "inmoweb") window.renderInmowebComparisons(output, run,
       () => api("runs/" + run.runId),
-      change => api("runs/" + run.runId + "/apply-change", "POST", change));
+      change => api("runs/" + run.runId + "/apply-change", "POST", change),
+      simulate);
   }
   function renderNew(run, output) {
     const summary = document.createElement("div");
@@ -192,12 +193,23 @@
       }
     }, "No se pudo leer el resultado. Usa Consultar estado antes de volver a importar.");
     output.append(button);
+    if (typeof setTimeout === "function") {
+      const expires = Math.min(Date.parse(run.snapshotExpiresAt), Date.parse(run.expiresAt));
+      if (Number.isFinite(expires)) setTimeout(() => {
+        button.disabled = true;
+        selection.forEach(input => { input.disabled = true; });
+        button.textContent = "Actualiza la simulación para importar";
+      }, Math.max(0, expires - Date.now() + 1));
+    }
   }
-  el("Simulate").onclick = () => action(async () => {
-    el("Results").replaceChildren();
-    render(await api("simulate", "POST", {}));
-    el("Status").textContent = "Simulación completada.";
-  });
+  function simulate() {
+    return action(async () => {
+      if (!source?.authorized) return;
+      render(await api("simulate", "POST", {}));
+      el("Status").textContent = "Simulación completada.";
+    });
+  }
+  el("Simulate").onclick = simulate;
   el("Consent").onclick = () => action(async () => {
     const enabled = !source.grantActive;
     const message = enabled ? `Confirmo que ${source.nombre} ha autorizado expresamente la publicación de sus inmuebles de InmoWeb por HomeClick24.`

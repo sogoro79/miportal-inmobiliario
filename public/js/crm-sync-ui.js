@@ -223,7 +223,7 @@
   }
 
   let missingExpiryTimer, restoreExpiryTimer;
-  function renderizar(data, output, onEnroll, onApply, onImportNew, onConsult, onHideMissing, onConsultMissing, onRestore, onConsultRestore, reloadReview) {
+  function renderizar(data, output, onEnroll, onApply, onImportNew, onConsult, onHideMissing, onConsultMissing, onRestore, onConsultRestore, reloadReview, refreshSimulation) {
     if (missingExpiryTimer !== undefined && typeof clearTimeout === "function") clearTimeout(missingExpiryTimer);
     if (restoreExpiryTimer !== undefined && typeof clearTimeout === "function") clearTimeout(restoreExpiryTimer);
     output.replaceChildren();
@@ -600,7 +600,7 @@
       });
       output.append(consultButton);
     }
-    if (inmoweb) window.renderInmowebComparisons?.(output, data, reloadReview);
+    if (inmoweb) window.renderInmowebComparisons?.(output, data, reloadReview, undefined, refreshSimulation);
     if (data.resultsTruncated) {
       const notice = document.createElement("p");
       notice.textContent = `Se muestran hasta 100 detalles de ${data.totalResults}. Los contadores incluyen todos los resultados.`;
@@ -794,7 +794,7 @@
           }
         });
         return true;
-      }, consultRestore, review => api("GET", `runs/${data.runId}` + (review ? "?" + new URLSearchParams(review) : "")));
+      }, consultRestore, review => api("GET", `runs/${data.runId}` + (review ? "?" + new URLSearchParams(review) : "")), () => action(simulation));
     }
     async function api(method, path, body) {
       const token = getToken();
@@ -915,7 +915,9 @@
         if (!restored.run || restored.run.feedType !== "inmoweb") return;
         presentRun(restored.run);
         status.textContent = restored.run.snapshotState !== "valid" || restored.run.expired
-          ? "La revisión anterior ha caducado o ya no está disponible. Vuelve a simular para actualizar los datos."
+          ? Date.parse(restored.run.comparisonReviewExpiresAt) > Date.now()
+            ? "Revisión recuperada para consulta. Vuelve a simular antes de importar."
+            : "La revisión anterior ha caducado o ya no está disponible. Vuelve a simular para actualizar los datos."
           : "Simulación recuperada.";
       } catch { status.textContent = "No se pudo recuperar la revisión anterior. Inténtalo más tarde."; }
     });
