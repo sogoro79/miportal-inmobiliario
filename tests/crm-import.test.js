@@ -269,7 +269,7 @@ test("router registra configuracion, vinculacion, simulacion y apply manual", ()
   assert.deepEqual(routes, [["/sync/source", ["get"]], ["/sync/source", ["put"]], ["/sync/simulate", ["post"]],
     ["/sync/apply", ["post"]], ["/sync/import-new", ["post"]], ["/sync/hide-missing", ["post"]],
     ["/sync/restore-reappeared", ["post"]],
-    ["/sync/enroll", ["post"]], ["/sync/latest-run", ["get"]], ["/sync/runs/:id", ["get"]]]);
+    ["/sync/enroll", ["post"]], ["/sync/latest-run", ["get"]], ["/sync/runs/:id/review-photo", ["get"]], ["/sync/runs/:id", ["get"]]]);
 });
 
 test("GET/PUT fuente sync requieren auth y solo permiten el propietario autenticado", async () => {
@@ -840,4 +840,16 @@ test("helper común conserva la preparación de publicación manual", () => {
   assert.equal(data.piscina, false);
   assert.equal(data.terraza, true);
   assert.deepEqual(data.imagenes, ["https://cdn.example.test/1.jpg"]);
+});
+
+
+test("la consulta de fotos requiere login y rechaza URLs o propietarios enviados por el cliente", async () => {
+  const { app, restore } = createApp();
+  try {
+    const path = `/api/crm-import/sync/runs/${USER_ID}/review-photo?externalId=A&candidateId=${OTHER_ID}&side=crm&index=0`;
+    assert.equal((await request(app, path, { method: "GET" })).status, 401);
+    for (const suffix of ["&url=https%3A%2F%2Fexample.test%2Fprivate", "&usuarioId=" + OTHER_ID]) {
+      assert.equal((await request(app, path + suffix, { method: "GET", headers: authHeaderFor() })).status, 400);
+    }
+  } finally { restore(); }
 });

@@ -1,3 +1,4 @@
+import { parsePhotoReviewQuery, sendReviewPhoto } from "../utils/import/inmowebPhotoReview.js";
 import { parseNewReviewQuery } from "../utils/import/inmowebNewReview.js";
 import { INMOWEB_UNAVAILABLE, INMOWEB_UNAVAILABLE_MESSAGE } from "../utils/import/inmowebAvailability.js";
 import express from "express";
@@ -73,12 +74,12 @@ export function delegatedContext({ actorAdminId, expiresAt, userId, grant, Usuar
 }
 
 export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantModel, PropiedadModel, DuplicateDecisionModel,
-  ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runInmowebChange, runReader, simulationLimits, importLimits }) {
+  ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runInmowebChange, runReader, simulationLimits, importLimits, photoLimits = [] }) {
   const router = express.Router({ mergeParams: true });
   router.use(requireAdmin);
   router.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
-    if (!id.safeParse(req.params.userId).success || (Object.keys(req.query).length && !(req.method === "GET" && /^\/runs\/[a-fA-F0-9]{24}$/.test(req.path) && parseNewReviewQuery(req.query)))) {
+    if (!id.safeParse(req.params.userId).success || (Object.keys(req.query).length && !(req.method === "GET" && /^\/runs\/[a-fA-F0-9]{24}$/.test(req.path) && parseNewReviewQuery(req.query)) && !(req.method === "GET" && /^\/runs\/[a-fA-F0-9]{24}\/review-photo$/.test(req.path) && parsePhotoReviewQuery(req.query)))) {
       return res.status(400).json({ error: "Solicitud no válida." });
     }
     next();
@@ -257,6 +258,15 @@ export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantMod
       console.warn("[Admin CRM]", { ...audit, at: new Date().toISOString(), outcome: "not-confirmed" });
       throw err;
     }
+  }));
+  router.get("/runs/:runId/review-photo", ...photoLimits, handle(async (req, res) => {
+    const request = parsePhotoReviewQuery(req.query);
+    if (!id.safeParse(req.params.runId).success || !request) return res.status(400).json({ error: "Solicitud no válida." });
+    const { userId, source, delegation } = await permitted(req);
+    const run = await ImportSyncRunModel.findOne({ _id: req.params.runId, usuarioId: userId, importSourceId: source._id,
+      feedType: "inmoweb", actorAdminId: delegation.actorAdminId, delegationId: delegation.id }).select("+plan").lean();
+    if (!run) return res.status(404).json({ error: "Foto no disponible." });
+    return sendReviewPhoto(res, await runReader.photo({ run, owner: userId, delegation }, request));
   }));
   router.get("/runs/:runId", handle(async (req, res) => {
     if (!id.safeParse(req.params.runId).success) return res.status(400).json({ error: "Revisión no válida." });

@@ -60,3 +60,17 @@
   .crm-duplicate-table th, .crm-duplicate-table td { padding: .42rem .2rem; }
   .crm-duplicate-table thead th, .crm-duplicate-table .crm-duplicate-state { font-size: .68rem; }
 }
+
+/* On-demand private photo comparison, independent navigation per side. */
+.crm-duplicate-card .crm-photo-toggle { margin: .25rem 0; }
+.crm-photo-panel:not(:empty) { margin-top: .75rem; }
+.crm-photo-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .75rem; }
+.crm-photo-column { min-width: 0; border: 1px solid #dfe8db; border-radius: 9px; padding: .5rem; }
+.crm-photo-column h6 { font-size: .82rem; margin: .15rem 0 .45rem; overflow-wrap: anywhere; }
+.crm-photo-frame { width: 100%; aspect-ratio: 4/3; background: #f0f3ef; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; text-align: center; }
+.crm-photo-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.crm-photo-frame p { color: #536152; padding: .4rem; font-size: .8rem; }
+.crm-photo-controls { display: flex; justify-content: space-between; align-items: center; gap: .2rem; margin-top: .45rem; flex-wrap: wrap; }
+.crm-photo-controls button { font-size: .78rem; padding: .4rem; }
+.crm-photo-controls span { font-size: .82rem; font-weight: 650; }
+@media (max-width: 480px) { .crm-photo-grid { grid-template-columns: 1fr; } }

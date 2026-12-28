@@ -30,6 +30,83 @@
     if (field === "superficieParcela") return value + " m²";
     return format({ kind: "value", value }, field);
   }
+  // A single photo per side is fetched only on explicit request; no provider URLs in the DOM.
+  window.fetchCrmReviewPhoto = async (path, token) => {
+    if (!token) throw new Error("Sesión no disponible.");
+    const response = await fetch(path, { headers: { Authorization: "Bearer " + token }, cache: "no-store", redirect: "error" });
+    if (!response.ok) throw new Error("Foto no disponible.");
+    const blob = await response.blob();
+    if (!["image/jpeg", "image/png", "image/webp"].includes(blob.type) || blob.size > 8 * 1024 * 1024)
+      throw new Error("Foto no disponible.");
+    return blob;
+  };
+  function renderPhotoPair(card, candidate, reference, loadPhoto, valid) {
+    if (typeof loadPhoto !== "function" || !candidate.photoCounts || !candidate.candidateId) return;
+    const counts = candidate.photoCounts;
+    if (!(counts.crm > 0 || counts.home > 0)) { append(card, "p", "No hay fotografías disponibles para comparar."); return; }
+    const toggle = append(card, "button", "Comparar fotografías");
+    toggle.type = "button";
+    toggle.className = "crm-photo-toggle";
+    toggle.setAttribute("aria-expanded", "false");
+    const panel = document.createElement("div");
+    panel.className = "crm-photo-panel";
+    card.append(panel);
+    let shown = false;
+    toggle.onclick = () => {
+      if (shown) {
+        shown = false; panel.replaceChildren();
+        toggle.textContent = "Comparar fotografías"; toggle.setAttribute("aria-expanded", "false"); return;
+      }
+      if (!valid()) { panel.replaceChildren(); append(panel, "p", "Revisión caducada. Actualiza la simulación."); return; }
+      shown = true;
+      toggle.textContent = "Cerrar fotografías"; toggle.setAttribute("aria-expanded", "true");
+      panel.replaceChildren();
+      append(panel, "p", "Compara las fotos manualmente. El orden puede ser diferente y no demuestra que sea el mismo inmueble.");
+      const grid = document.createElement("div"); grid.className = "crm-photo-grid"; panel.append(grid);
+      for (const [side, title] of [["crm", "Nuevo · CRM" + (reference ? " (" + reference + ")" : "")],
+        ["home", "HomeClick24" + (candidate.reference ? " (" + candidate.reference + ")" : "")]]) {
+        const col = document.createElement("section"); col.className = "crm-photo-column"; grid.append(col);
+        append(col, "h6", title);
+        const count = counts[side];
+        if (!Number.isSafeInteger(count) || count < 1 || count > 500) { append(col, "p", "No hay fotos disponibles."); continue; }
+        const frame = document.createElement("div"); frame.className = "crm-photo-frame"; col.append(frame);
+        const controls = document.createElement("div"); controls.className = "crm-photo-controls"; col.append(controls);
+        const prev = append(controls, "button", "Anterior"); prev.type = "button";
+        const counter = append(controls, "span", ""); counter.setAttribute("aria-live", "polite");
+        const next = append(controls, "button", "Siguiente"); next.type = "button";
+        let index = 0, busy = false;
+        async function showPhoto() {
+          if (busy) return;
+          if (!shown || col.isConnected === false || !valid()) return;
+          busy = true; prev.disabled = next.disabled = true;
+          counter.textContent = (index + 1) + " / " + count;
+          frame.replaceChildren(); append(frame, "p", "Cargando foto…");
+          try {
+            const blob = await loadPhoto({ candidateId: candidate.candidateId, side, index: String(index) });
+            if (!shown || col.isConnected === false || !valid()) return;
+            const url = URL.createObjectURL(blob);
+            const img = document.createElement("img");
+            img.alt = "Foto " + (index + 1) + " · " + title;
+            const release = () => URL.revokeObjectURL(url);
+            img.onload = release;
+            img.onerror = () => { release(); frame.replaceChildren(); append(frame, "p", "No se pudo mostrar esta foto."); };
+            setTimeout(release, 15000);
+            frame.replaceChildren(); frame.append(img); img.src = url;
+          } catch {
+            if (shown && col.isConnected !== false) {
+              frame.replaceChildren(); append(frame, "p", "Foto no disponible. Puedes pasar a otra.");
+              const retry = append(frame, "button", "Reintentar"); retry.type = "button"; retry.onclick = showPhoto;
+            }
+          } finally {
+            busy = false; prev.disabled = index === 0; next.disabled = index >= count - 1;
+          }
+        }
+        prev.onclick = () => { if (!busy && index > 0) { index--; return showPhoto(); } };
+        next.onclick = () => { if (!busy && index < count - 1) { index++; return showPhoto(); } };
+        showPhoto();
+      }
+    };
+  }
   function duplicateCard(parent, candidate, reference) {
     const card = document.createElement("article");
     card.className = "crm-duplicate-card";
@@ -68,7 +145,7 @@
     card.append(signals);
     return card;
   }
-  window.renderInmowebNewReview = (output, run, externalId, reload, markDuplicate) => {
+  window.renderInmowebNewReview = (output, run, externalId, reload, markDuplicate, loadPhoto) => {
     const box = document.createElement("div");
     box.className = "crm-new-review-actions";
     output.append(box);
@@ -111,6 +188,8 @@
             if (!fresh.candidates.length && !fresh.incomplete) append(detail, "p", "No se han encontrado coincidencias fuertes en la cartera actual.");
             for (const candidate of fresh.candidates) {
               const card = duplicateCard(detail, candidate, fresh.fields?.referencia);
+              renderPhotoPair(card, candidate, fresh.fields?.referencia, typeof loadPhoto === "function" ? args => loadPhoto({ externalId, ...args }) : undefined,
+                () => Date.now() < Math.min(expires, currentExpiry));
               if (typeof markDuplicate === "function" && candidate.candidateId) {
                 const mark = append(card, "button", "Marcar como duplicado revisado");
                 mark.type = "button";

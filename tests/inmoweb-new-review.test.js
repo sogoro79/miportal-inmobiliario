@@ -275,3 +275,40 @@ test("reviewed duplicate is separated from NEW without changing the property", a
   assert.equal(dto.newImportBlockedReason, "INMOWEB_DUPLICATE_REVIEWED");
   assert.deepEqual(h.properties, before);
 });
+
+test("photo preview is bound to the exact candidate, source, owner and review window, with revalidation after the fetch", async () => {
+  const h=setup({delegated:true});
+  const candidateId="507f1f77bcf86cd799439095";
+  h.properties[0]._id=candidateId;
+  h.options.PropiedadModel.findOne=filter=>{
+    assert.deepEqual(filter,{_id:candidateId,usuarioId:owner});
+    return q(h.properties[0]);
+  };
+  h.options.providerSnapshots.readNewReview=async()=>({...h.evidence,reviewExpiresAt:new Date(+h.evidence.fetchedAt+1800000)});
+  let calls=0, revoke=false;
+  const bytes=Buffer.from([255,216,255,1,1]);
+  h.options.fetchPhoto=async url=>{
+    calls++;assert.equal(url,data.imagenes[0]);
+    if(revoke) h.state.validGrant=false;
+    return bytes;
+  };
+  const reader=createInmowebRunReader(h.options);
+  const context={run:h.run,owner,delegation:h.delegation};
+  const request={externalId:data.externalId,candidateId,side:"crm",index:0};
+  const dto=await reader.evaluate(h.run,owner,h.source,h.delegation,{externalId:data.externalId,review:"duplicates"});
+  assert.deepEqual(dto.newReviews[0].candidates[0].photoCounts,{crm:2,home:2});
+  const output=await reader.photo(context,request);
+  assert.deepEqual(output,{buffer:bytes,mime:"image/jpeg"});assert.equal(calls,1);
+  await reader.photo(context,{...request,side:"home"});assert.equal(calls,2);
+  await assert.rejects(()=>reader.photo(context,{...request,candidateId:"507f1f77bcf86cd799439096"}));
+  await assert.rejects(()=>reader.photo(context,{...request,index:2}));
+  await assert.rejects(()=>reader.photo({...context,owner:"foreign"},request));
+  await assert.rejects(()=>reader.photo({...context,delegation:undefined},request));
+  assert.equal(calls,2);
+  h.advance(300001);
+  await reader.photo(context,request);assert.equal(calls,3);
+  revoke=true;
+  await assert.rejects(()=>reader.photo(context,request));assert.equal(calls,4);
+  h.state.validGrant=true;revoke=false;h.advance(1800000);
+  await assert.rejects(()=>reader.photo(context,request));assert.equal(calls,4);
+});
