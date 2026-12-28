@@ -312,3 +312,33 @@ test("photo preview is bound to the exact candidate, source, owner and review wi
   h.state.validGrant=true;revoke=false;h.advance(1800000);
   await assert.rejects(()=>reader.photo(context,request));assert.equal(calls,4);
 });
+
+test("different decisions suppress only the exact unchanged pair and never change import eligibility", async () => {
+  const first = "507f1f77bcf86cd799439095", second = "507f1f77bcf86cd799439096";
+  const h = setup({ portfolio: [{ ...data, _id: first, usuarioId: owner }, { ...data, _id: second, usuarioId: owner }] });
+  const stored = [];
+  h.options.DifferentDecisionModel = {
+    async init() {},
+    find: () => ({ lean: async () => stored }),
+    async updateOne(filter, update, options) { assert.equal(options.upsert, true); stored.push({ ...filter, ...update.$set }); }
+  };
+  const reader = createInmowebRunReader(h.options);
+  const current = await h.evaluate();
+  const original = current.newReviews[0].candidates.find(c => c.candidateId === first);
+  const request = { externalId: data.externalId, candidateId: first, evidenceHash: original.evidenceHash };
+  await assert.rejects(() => reader.recordDifferent({ run: h.run, owner }, { ...request, evidenceHash: "b".repeat(64) }), { status: 409 });
+  assert.equal(stored.length, 0);
+  assert.deepEqual(await reader.recordDifferent({ run: h.run, owner }, request), { ok: true });
+  assert.equal(stored[0].reviewedBy, owner);
+  const updated = await h.evaluate();
+  assert.equal(updated.newReviews[0].differentReviewedCount, 1);
+  assert.deepEqual(updated.newReviews[0].candidates.map(c => c.candidateId), [second]);
+  assert.equal(updated.newImportEligible, current.newImportEligible);
+  assert.equal(updated.results[0].type, current.results[0].type);
+  h.properties[0].precio += 1;
+  const changed = await h.evaluate();
+  assert.ok(changed.newReviews[0].candidates.some(c => c.candidateId === first));
+  h.advance(300001);
+  await assert.rejects(() => reader.recordDifferent({ run: h.run, owner }, request), { status: 409 });
+  assert.equal(stored.length, 1);
+});

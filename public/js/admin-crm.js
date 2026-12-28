@@ -133,7 +133,9 @@
         review => api("runs/" + run.runId + (review ? "?" + new URLSearchParams(review) : "")),
         candidate => api("runs/" + run.runId + "/review-duplicate", "POST",
           { externalId: row.externalId, propiedadId: candidate.candidateId }),
-        request => window.fetchCrmReviewPhoto(`/api/crm-import/admin/users/${encodeURIComponent(userId)}/runs/${encodeURIComponent(run.runId)}/review-photo?` + new URLSearchParams(request), adminToken));
+        request => window.fetchCrmReviewPhoto(`/api/crm-import/admin/users/${encodeURIComponent(userId)}/runs/${encodeURIComponent(run.runId)}/review-photo?` + new URLSearchParams(request), adminToken),
+        candidate => api("runs/" + run.runId + "/review-different", "POST",
+          { externalId: row.externalId, candidateId: candidate.candidateId, evidenceHash: candidate.evidenceHash }));
     }
     const reviewedDuplicates = run.results.filter(row => row.type === "REVIEWED_DUPLICATE");
     if (reviewedDuplicates.length) {

@@ -223,7 +223,7 @@
   }
 
   let missingExpiryTimer, restoreExpiryTimer;
-  function renderizar(data, output, onEnroll, onApply, onImportNew, onConsult, onHideMissing, onConsultMissing, onRestore, onConsultRestore, reloadReview, refreshSimulation, loadPhoto) {
+  function renderizar(data, output, onEnroll, onApply, onImportNew, onConsult, onHideMissing, onConsultMissing, onRestore, onConsultRestore, reloadReview, refreshSimulation, loadPhoto, markDifferent) {
     if (missingExpiryTimer !== undefined && typeof clearTimeout === "function") clearTimeout(missingExpiryTimer);
     if (restoreExpiryTimer !== undefined && typeof clearTimeout === "function") clearTimeout(restoreExpiryTimer);
     output.replaceChildren();
@@ -422,7 +422,7 @@
         }
         window.renderCrmNewCard?.(row, item, checkbox, status, data);
       }
-      if (inmoweb && item.type === "NEW") window.renderInmowebNewReview?.(row, data, item.externalId, reloadReview, undefined, loadPhoto);
+      if (inmoweb && item.type === "NEW") window.renderInmowebNewReview?.(row, data, item.externalId, reloadReview, undefined, loadPhoto, typeof markDifferent === "function" ? candidate => markDifferent(item.externalId, candidate) : undefined);
       if (canApply && item.type === "UPDATE" && item.blocked === false) {
         const checkbox = document.createElement("input");
         otherInputs.push(checkbox);
@@ -798,7 +798,9 @@
         });
         return true;
       }, consultRestore, review => api("GET", `runs/${data.runId}` + (review ? "?" + new URLSearchParams(review) : "")), () => action(simulation),
-        request => window.fetchCrmReviewPhoto(`/api/crm-import/sync/runs/${encodeURIComponent(data.runId)}/review-photo?` + new URLSearchParams(request), getToken()));
+        request => window.fetchCrmReviewPhoto(`/api/crm-import/sync/runs/${encodeURIComponent(data.runId)}/review-photo?` + new URLSearchParams(request), getToken()),
+        (externalId, candidate) => api("POST", `runs/${data.runId}/review-different`,
+          { externalId, candidateId: candidate.candidateId, evidenceHash: candidate.evidenceHash }));
     }
     async function api(method, path, body) {
       const token = getToken();
