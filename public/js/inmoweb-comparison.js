@@ -145,7 +145,7 @@
     card.append(signals);
     return card;
   }
-  window.renderInmowebNewReview = (output, run, externalId, reload, markDuplicate, loadPhoto) => {
+  window.renderInmowebNewReview = (output, run, externalId, reload, markDuplicate, loadPhoto, markDifferent) => {
     const box = document.createElement("div");
     box.className = "crm-new-review-actions";
     output.append(box);
@@ -185,11 +185,40 @@
             append(detail, "p", "Compara los datos de cada candidato. Las coincidencias no demuestran que sea el mismo inmueble; la puntuación del detector no es una probabilidad.");
             const markButtons = [];
             if (fresh.incomplete) append(detail, "p", "Revisión parcial: algunas propiedades no se pudieron comparar.");
+            if (fresh.differentReviewedCount > 0) append(detail, "p", fresh.differentReviewedCount + " coincidencia(s) descartada(s) previamente como inmuebles diferentes. Se volverán a revisar si cambian los datos.");
             if (!fresh.candidates.length && !fresh.incomplete) append(detail, "p", "No se han encontrado coincidencias fuertes en la cartera actual.");
             for (const candidate of fresh.candidates) {
               const card = duplicateCard(detail, candidate, fresh.fields?.referencia);
               renderPhotoPair(card, candidate, fresh.fields?.referencia, typeof loadPhoto === "function" ? args => loadPhoto({ externalId, ...args }) : undefined,
                 () => Date.now() < Math.min(expires, currentExpiry));
+              if (typeof markDifferent === "function" && candidate.evidenceHash && candidate.candidateId) {
+                const different = append(card, "button", "Son inmuebles diferentes");
+                different.type = "button";
+                different.className = "crm-duplicate-mark";
+                const writeUntil = Math.min(Date.parse(current.snapshotExpiresAt), Date.parse(current.expiresAt), expires, currentExpiry);
+                const writeValid = () => current.snapshotState === "valid" && Date.now() < writeUntil;
+                different.disabled = !writeValid();
+                if (different.disabled) append(card, "p", "Actualiza la simulación para guardar una decisión.");
+                else setTimeout(() => { different.disabled = true; }, Math.max(0, writeUntil - Date.now() + 1));
+                markButtons.push(different);
+                different.onclick = async () => {
+                  if (different.disabled || !writeValid()) return;
+                  if (typeof confirm === "function" && !confirm("¿Confirmas que estos dos anuncios corresponden a inmuebles diferentes? Solo se guardará esta pareja; no se importará ni modificará ningún anuncio.")) return;
+                  markButtons.forEach(b => { b.disabled = true; });
+                  buttons.forEach(b => { b.disabled = true; });
+                  try {
+                    const result = await markDifferent(candidate);
+                    if (result?.ok !== true) throw new Error("Unconfirmed");
+                    detail.replaceChildren();
+                    append(detail, "p", "Decisión guardada. Son inmuebles diferentes. Puedes volver a revisar posibles duplicados para consultar los candidatos restantes.");
+                  } catch {
+                    detail.replaceChildren();
+                    append(detail, "p", "No se pudo confirmar la decisión. Actualiza la simulación o vuelve a consultar antes de repetir.");
+                  } finally {
+                    buttons.forEach(b => { b.disabled = false; });
+                  }
+                };
+              }
               if (typeof markDuplicate === "function" && candidate.candidateId) {
                 const mark = append(card, "button", "Marcar como duplicado revisado");
                 mark.type = "button";

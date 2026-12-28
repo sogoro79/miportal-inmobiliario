@@ -18,7 +18,7 @@ const sameSource = (run, source, owner) => source?.activo === true && source.fee
 
 // Presentation only: never fetches a feed or acquires a lock, and never writes.
 // Import NEW remains the final authority for live ownership/plan/capacity/conflicts.
-export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, DuplicateDecisionModel, providerSnapshots,
+export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, DuplicateDecisionModel, DifferentDecisionModel, providerSnapshots,
   now = () => new Date(), env = process.env, fetchPhoto }) {
   async function sourceFor(owner) {
     let query = ImportSourceModel.findOne({ usuarioId: owner, activo: true });
@@ -136,7 +136,7 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
           ? Math.min(newReviewDeadline(run, reviewEvidence.fetchedAt), +new Date(reviewEvidence.reviewExpiresAt))
           : Math.min(+new Date(run.expiresAt), +new Date(reviewEvidence.expiresAt));
         if (!(+now() < reviewUntil)) throw new Error("Unavailable review");
-        const reviews = await readInmowebNewReviews(run, reviewEvidence.snapshot, PropiedadModel, reviewRequest);
+        const reviews = await readInmowebNewReviews(run, reviewEvidence.snapshot, PropiedadModel, reviewRequest, DifferentDecisionModel);
         const currentSource = await sourceFor(owner);
         let query = ImportSyncRunModel.findOne({ _id: run._id, usuarioId: owner });
         if (query?.select) query = query.select("+plan");
@@ -207,7 +207,7 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
     if (!(+now() < until) || !receivedNewSnapshotValid(evidence.snapshot) ||
         snapshotDigest(evidence.snapshot) !== current.snapshotDigest) return null;
     const reviews = await readInmowebNewReviews(current, evidence.snapshot, PropiedadModel,
-      { externalId: request.externalId, review: "duplicates" });
+      { externalId: request.externalId, review: "duplicates" }, DifferentDecisionModel);
     const candidate = reviews[0]?.candidates?.find(row => row.candidateId === request.candidateId);
     if (!candidate || !(request.index >= 0 && request.index < (candidate.photoCounts?.[request.side] || 0))) return null;
     let images;
@@ -228,8 +228,32 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
     if (delegation) await delegation.assert(finalSource);
     return Array.isArray(images) && typeof images[request.index] === "string" ? { url: images[request.index] } : null;
   } });
+  async function recordDifferent({ run, owner, delegation }, request) {
+    const conflict = () => Object.assign(new Error("Revisión desactualizada"), { status: 409 });
+    if (!DifferentDecisionModel || !request) throw conflict();
+    const source = await sourceFor(owner);
+    if (!sameSource(run, source, owner) || !reusable(run) || !(+now() < +new Date(run.expiresAt)) ||
+        ((run.actorAdminId || run.delegationId || delegation) && !matchesDelegatedRun(run, delegation))) throw conflict();
+    if (delegation) await delegation.assert(source);
+    // A write requires fresh import-window evidence; the longer window is read-only.
+    const dto = await evaluate(run, owner, source, delegation, { externalId: request.externalId, review: "duplicates" });
+    const candidate = dto.newReviews?.find(row => row.externalId === request.externalId)?.candidates
+      ?.find(row => row.candidateId === request.candidateId);
+    if (!candidate || candidate.evidenceHash !== request.evidenceHash || dto.snapshotState !== "valid" ||
+        !dto.results.some(row => row.type === "NEW" && row.externalId === request.externalId) ||
+        !(+now() < +new Date(dto.snapshotExpiresAt))) throw conflict();
+    await DifferentDecisionModel.init();
+    const finalSource = await sourceFor(owner);
+    if (!sameSource(run, finalSource, owner) || !(+now() < Math.min(+new Date(run.expiresAt), +new Date(dto.snapshotExpiresAt)))) throw conflict();
+    if (delegation) await delegation.assert(finalSource);
+    await DifferentDecisionModel.updateOne({ usuarioId: owner, importSourceId: finalSource._id,
+      sourceIdentityHash: finalSource.feedUrlHash, externalId: request.externalId, propiedadId: request.candidateId },
+      { $set: { evidenceHash: candidate.evidenceHash, reviewedBy: delegation?.actorAdminId || owner, reviewedAt: now() } },
+      { upsert: true, runValidators: true });
+    return { ok: true };
+  }
   return {
-    evaluate, photo,
+    evaluate, photo, recordDifferent,
     async byId(id, owner, delegation) {
       let query = ImportSyncRunModel.findOne({ _id: id, usuarioId: owner });
       if (query?.select) query = query.select("+plan");

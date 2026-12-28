@@ -1,3 +1,4 @@
+import { pairEvidenceHash, savedDifferentPairs } from "./inmowebDifferentDecision.js";
 import { duplicateCandidates } from "../audit/inmowebDuplicateMatcher.js";
 import { photoReviewCount } from "./inmowebPhotoReview.js";
 import { duplicateComparisonRows } from "./crmDuplicateComparison.js";
@@ -21,7 +22,7 @@ export function parseNewReviewQuery(query = {}) {
   return { review: query.review, externalId: query.externalId };
 }
 
-export async function readInmowebNewReviews(run, snapshot, PropiedadModel, request) {
+export async function readInmowebNewReviews(run, snapshot, PropiedadModel, request, DifferentDecisionModel) {
   const entries = run.plan.filter(entry => entry.type === "NEW" && entry.externalId === request?.externalId);
   if (!entries.length) return [];
   // No visibility, source, age or CRM filter: include the whole owner's portfolio.
@@ -29,6 +30,8 @@ export async function readInmowebNewReviews(run, snapshot, PropiedadModel, reque
     ? await PropiedadModel.find({ usuarioId: run.usuarioId }).select(projection).lean() : [];
   const existing = all.filter(p => p && String(p.usuarioId) === String(run.usuarioId));
   const byId = new Map(existing.map(property => [String(property._id), property]));
+  const saved = request.review === "duplicates" ? await savedDifferentPairs(DifferentDecisionModel, run, request.externalId) : [];
+  const savedById = new Map(saved.map(row => [String(row.propiedadId), row.evidenceHash]));
   return entries.flatMap(entry => {
     const records = snapshot.properties.filter(record => record.data.externalId === entry.externalId);
     if (records.length !== 1) return [];
@@ -41,14 +44,20 @@ export async function readInmowebNewReviews(run, snapshot, PropiedadModel, reque
     for (const key of features) if (typeof incoming[key] === "boolean") fields[key] = incoming[key];
     if (Array.isArray(incoming.imagenes) && !record.warnings.includes("INMOWEB_IMAGE_URL_REJECTED"))
       fields.fotos = incoming.imagenes.length;
-    let skipped = 0;
+    let skipped = 0, differentReviewedCount = 0;
+    const available = existing.filter(property => {
+      const prior = savedById.get(String(property._id));
+      if (prior && prior === pairEvidenceHash(incoming, property)) { differentReviewedCount++; return false; }
+      return true;
+    });
     const candidates = request.review === "duplicates"
-      ? duplicateCandidates(incoming, existing, run.importSourceId, () => { skipped++; })
+      ? duplicateCandidates(incoming, available, run.importSourceId, () => { skipped++; })
         .map(candidate => {
           const result = { ...candidate, reference: text(candidate.reference), title: text(candidate.title) };
           try {
             const property = byId.get(candidate.candidateId);
             result.comparison = duplicateComparisonRows(fields, property);
+            if (DifferentDecisionModel) result.evidenceHash = pairEvidenceHash(incoming, property);
             result.photoCounts = { crm: photoReviewCount(fields.fotos != null ? incoming.imagenes : []), home: photoReviewCount(property?.imagenes) };
           }
           catch { skipped++; }
@@ -56,6 +65,6 @@ export async function readInmowebNewReviews(run, snapshot, PropiedadModel, reque
         })
       : undefined;
     // Descriptions/images are used internally by the matcher, never returned.
-    return [{ externalId: text(entry.externalId), fields, ...(candidates && { candidates, incomplete: skipped > 0 }) }];
+    return [{ externalId: text(entry.externalId), fields, ...(candidates && { candidates, incomplete: skipped > 0, ...(DifferentDecisionModel && { differentReviewedCount }) }) }];
   });
 }

@@ -269,7 +269,7 @@ test("router registra configuracion, vinculacion, simulacion y apply manual", ()
   assert.deepEqual(routes, [["/sync/source", ["get"]], ["/sync/source", ["put"]], ["/sync/simulate", ["post"]],
     ["/sync/apply", ["post"]], ["/sync/import-new", ["post"]], ["/sync/hide-missing", ["post"]],
     ["/sync/restore-reappeared", ["post"]],
-    ["/sync/enroll", ["post"]], ["/sync/latest-run", ["get"]], ["/sync/runs/:id/review-photo", ["get"]], ["/sync/runs/:id", ["get"]]]);
+    ["/sync/enroll", ["post"]], ["/sync/latest-run", ["get"]], ["/sync/runs/:id/review-different", ["post"]], ["/sync/runs/:id/review-photo", ["get"]], ["/sync/runs/:id", ["get"]]]);
 });
 
 test("GET/PUT fuente sync requieren auth y solo permiten el propietario autenticado", async () => {
@@ -850,6 +850,18 @@ test("la consulta de fotos requiere login y rechaza URLs o propietarios enviados
     assert.equal((await request(app, path, { method: "GET" })).status, 401);
     for (const suffix of ["&url=https%3A%2F%2Fexample.test%2Fprivate", "&usuarioId=" + OTHER_ID]) {
       assert.equal((await request(app, path + suffix, { method: "GET", headers: authHeaderFor() })).status, 400);
+    }
+  } finally { restore(); }
+});
+
+test("guardar inmuebles diferentes exige autenticación y no acepta propietario ni URL", async () => {
+  const { app, restore } = createApp();
+  const path = "/api/crm-import/sync/runs/" + USER_ID + "/review-different";
+  const body = { externalId: "A", candidateId: OTHER_ID, evidenceHash: "a".repeat(64) };
+  try {
+    assert.equal((await request(app, path, { method: "POST", body })).status, 401);
+    for (const extra of [{ usuarioId: OTHER_ID }, { url: "https://example.test/private" }]) {
+      assert.equal((await request(app, path, { method: "POST", body: { ...body, ...extra }, headers: authHeaderFor() })).status, 400);
     }
   } finally { restore(); }
 });

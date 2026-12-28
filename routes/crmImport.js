@@ -1,3 +1,5 @@
+import { parseDifferentDecision } from "../utils/import/inmowebDifferentDecision.js";
+import InmowebDifferentDecision from "../models/InmowebDifferentDecision.js";
 import { parsePhotoReviewQuery, sendReviewPhoto } from "../utils/import/inmowebPhotoReview.js";
 import { parseNewReviewQuery } from "../utils/import/inmowebNewReview.js";
 import { createAdminCrmRouter } from "./adminCrm.js";
@@ -89,6 +91,7 @@ export function createCrmImportRouter({
   ImportSyncRunModel = ImportSyncRun,
   ProviderSnapshotModel = ProviderSnapshot,
   DuplicateDecisionModel = null,
+  DifferentDecisionModel = null,
   simulateSync,
   enrollSync,
   applySync,
@@ -125,7 +128,7 @@ export function createCrmImportRouter({
   const runInmowebChange = applyInmowebChange || createInmowebChangeApplier({
     PropiedadModel, ImportSourceModel, ImportSyncRunModel, providerSnapshots, now: () => new Date(feedAccessNow())
   });
-  const runReader = createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, DuplicateDecisionModel, providerSnapshots, env,
+  const runReader = createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, DuplicateDecisionModel, DifferentDecisionModel, providerSnapshots, env,
     now: () => new Date(feedAccessNow()) });
   const sourceManager = syncSourceManager || createSyncSourceManager({ ImportSourceModel, PropiedadModel, env });
   const runMissingHide = hideMissingSync || createMissingHider({ ImportSourceModel, ImportSyncRunModel,
@@ -300,6 +303,21 @@ export function createCrmImportRouter({
     catch { return res.status(503).json({ error: "No se pudo recuperar la revisión anterior. Inténtalo más tarde." }); }
   });
 
+  router.post("/sync/runs/:id/review-different", requireAuth, securityRateLimits.crmSyncApplyByUser, securityRateLimits.crmSyncApply, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const request = parseDifferentDecision(req.body);
+    if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || !request || Object.keys(req.query || {}).length)
+      return res.status(400).json({ error: "Solicitud no válida." });
+    try {
+      const run = await ImportSyncRunModel.findOne({ _id: req.params.id, usuarioId: req.user.id, feedType: "inmoweb" }).select("+plan").lean();
+      if (!run || String(run.usuarioId) !== req.user.id) return res.status(404).json({ error: "Revisión no disponible." });
+      return res.json(await runReader.recordDifferent({ run, owner: req.user.id }, request));
+    } catch (error) {
+      return res.status([403, 404, 409].includes(error.status) ? error.status : 503)
+        .json({ error: "No se pudo guardar la revisión. Actualiza la simulación." });
+    }
+  });
+
   router.get("/sync/runs/:id/review-photo", requireAuth, securityRateLimits.crmReviewPhotoByUser, securityRateLimits.crmReviewPhoto, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const request = parsePhotoReviewQuery(req.query);
@@ -445,4 +463,4 @@ export function createCrmImportRouter({
   return router;
 }
 
-export default createCrmImportRouter({ DuplicateDecisionModel: InmowebDuplicateDecision });
+export default createCrmImportRouter({ DuplicateDecisionModel: InmowebDuplicateDecision, DifferentDecisionModel: InmowebDifferentDecision });
