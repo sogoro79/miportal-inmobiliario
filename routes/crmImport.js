@@ -1,3 +1,4 @@
+import { parsePhotoReviewQuery, sendReviewPhoto } from "../utils/import/inmowebPhotoReview.js";
 import { parseNewReviewQuery } from "../utils/import/inmowebNewReview.js";
 import { createAdminCrmRouter } from "./adminCrm.js";
 import CrmDelegation from "../models/CrmDelegation.js";
@@ -134,6 +135,7 @@ export function createCrmImportRouter({
 
   router.use("/admin/users/:userId", createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantModel,
     PropiedadModel, DuplicateDecisionModel, ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runInmowebChange, runReader,
+    photoLimits: [securityRateLimits.crmReviewPhotoByUser, securityRateLimits.crmReviewPhoto],
     simulationLimits: [userRateLimitMiddleware, rateLimitMiddleware],
     importLimits: [newImportUserRateLimitMiddleware, newImportRateLimitMiddleware] }));
 
@@ -296,6 +298,19 @@ export function createCrmImportRouter({
     if (Object.keys(req.query || {}).length) return res.status(400).json({ error: "No se permite indicar una fuente o propietario." });
     try { return res.json({ run: await runReader.latest(req.user.id) }); }
     catch { return res.status(503).json({ error: "No se pudo recuperar la revisión anterior. Inténtalo más tarde." }); }
+  });
+
+  router.get("/sync/runs/:id/review-photo", requireAuth, securityRateLimits.crmReviewPhotoByUser, securityRateLimits.crmReviewPhoto, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const request = parsePhotoReviewQuery(req.query);
+    if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || !request) return res.status(400).json({ error: "Solicitud no válida." });
+    try {
+      const run = await ImportSyncRunModel.findOne({ _id: req.params.id, usuarioId: req.user.id, feedType: "inmoweb" }).select("+plan").lean();
+      if (!run || String(run.usuarioId) !== req.user.id) return res.status(404).json({ error: "Foto no disponible." });
+      return sendReviewPhoto(res, await runReader.photo({ run, owner: req.user.id }, request));
+    } catch (error) {
+      return res.status([403, 404, 429, 504].includes(error.status) ? error.status : 404).json({ error: "Foto no disponible." });
+    }
   });
 
   router.get("/sync/runs/:id", requireAuth, async (req, res) => {

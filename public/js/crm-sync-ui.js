@@ -223,7 +223,7 @@
   }
 
   let missingExpiryTimer, restoreExpiryTimer;
-  function renderizar(data, output, onEnroll, onApply, onImportNew, onConsult, onHideMissing, onConsultMissing, onRestore, onConsultRestore, reloadReview, refreshSimulation) {
+  function renderizar(data, output, onEnroll, onApply, onImportNew, onConsult, onHideMissing, onConsultMissing, onRestore, onConsultRestore, reloadReview, refreshSimulation, loadPhoto) {
     if (missingExpiryTimer !== undefined && typeof clearTimeout === "function") clearTimeout(missingExpiryTimer);
     if (restoreExpiryTimer !== undefined && typeof clearTimeout === "function") clearTimeout(restoreExpiryTimer);
     output.replaceChildren();
@@ -422,7 +422,7 @@
         }
         window.renderCrmNewCard?.(row, item, checkbox, status, data);
       }
-      if (inmoweb && item.type === "NEW") window.renderInmowebNewReview?.(row, data, item.externalId, reloadReview);
+      if (inmoweb && item.type === "NEW") window.renderInmowebNewReview?.(row, data, item.externalId, reloadReview, undefined, loadPhoto);
       if (canApply && item.type === "UPDATE" && item.blocked === false) {
         const checkbox = document.createElement("input");
         otherInputs.push(checkbox);
@@ -797,7 +797,8 @@
           }
         });
         return true;
-      }, consultRestore, review => api("GET", `runs/${data.runId}` + (review ? "?" + new URLSearchParams(review) : "")), () => action(simulation));
+      }, consultRestore, review => api("GET", `runs/${data.runId}` + (review ? "?" + new URLSearchParams(review) : "")), () => action(simulation),
+        request => window.fetchCrmReviewPhoto(`/api/crm-import/sync/runs/${encodeURIComponent(data.runId)}/review-photo?` + new URLSearchParams(request), getToken()));
     }
     async function api(method, path, body) {
       const token = getToken();

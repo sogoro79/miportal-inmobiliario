@@ -1,3 +1,4 @@
+import { createPhotoReviewLoader } from "./inmowebPhotoReview.js";
 import { attachCrmNewCards } from "./crmNewCard.js";
 import { newReviewDeadline } from "./inmowebReviewWindow.js";
 import { readInmowebNewReviews } from "./inmowebNewReview.js";
@@ -18,7 +19,7 @@ const sameSource = (run, source, owner) => source?.activo === true && source.fee
 // Presentation only: never fetches a feed or acquires a lock, and never writes.
 // Import NEW remains the final authority for live ownership/plan/capacity/conflicts.
 export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, DuplicateDecisionModel, providerSnapshots,
-  now = () => new Date(), env = process.env }) {
+  now = () => new Date(), env = process.env, fetchPhoto }) {
   async function sourceFor(owner) {
     let query = ImportSourceModel.findOne({ usuarioId: owner, activo: true });
     if (query?.select) query = query.select("_id usuarioId feedType activo feedUrlHash");
@@ -185,8 +186,50 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
         ? "INMOWEB_DUPLICATE_REVIEWED" : "INMOWEB_NEW_EXTERNAL_ID_NOT_ALLOWED");
     return dto;
   }
+  // Each image read is independently bound to the current source, simulation, candidate and owner.
+  // Never reuse review evidence to authorize an import or expose the source URL in a DTO.
+  const photo = createPhotoReviewLoader({ fetchPhoto, async resolveTarget({ run, owner, delegation }, request) {
+    const source = await sourceFor(owner);
+    if (!sameSource(run, source, owner) || !reusable(run) || !providerSnapshots.readNewReview ||
+        ((run.actorAdminId || run.delegationId || delegation) && !matchesDelegatedRun(run, delegation)) ||
+        !(+now() < newReviewDeadline(run))) return null;
+    if (delegation) await delegation.assert(source);
+    let query = ImportSyncRunModel.findOne({ _id: run._id, usuarioId: owner });
+    if (query?.select) query = query.select("+plan");
+    if (query?.lean) query = query.lean();
+    const current = await query;
+    if (!current || String(current._id) !== String(run._id) || !sameSource(current, source, owner) || !reusable(current) ||
+        ((current.actorAdminId || current.delegationId || delegation) && !matchesDelegatedRun(current, delegation)) ||
+        current.snapshotDigest !== run.snapshotDigest || JSON.stringify(current.plan) !== JSON.stringify(run.plan) ||
+        newReviewDeadline(current) !== newReviewDeadline(run)) return null;
+    const evidence = await providerSnapshots.readNewReview({ run: current, usuarioId: owner, source });
+    const until = Math.min(newReviewDeadline(current, evidence.fetchedAt), +new Date(evidence.reviewExpiresAt));
+    if (!(+now() < until) || !receivedNewSnapshotValid(evidence.snapshot) ||
+        snapshotDigest(evidence.snapshot) !== current.snapshotDigest) return null;
+    const reviews = await readInmowebNewReviews(current, evidence.snapshot, PropiedadModel,
+      { externalId: request.externalId, review: "duplicates" });
+    const candidate = reviews[0]?.candidates?.find(row => row.candidateId === request.candidateId);
+    if (!candidate || !(request.index >= 0 && request.index < (candidate.photoCounts?.[request.side] || 0))) return null;
+    let images;
+    if (request.side === "crm") {
+      const record = evidence.snapshot.properties.find(row => row.data.externalId === request.externalId);
+      images = record?.data?.imagenes;
+    } else {
+      const property = await PropiedadModel.findOne({ _id: request.candidateId, usuarioId: owner }).select("usuarioId imagenes").lean();
+      if (!property || String(property.usuarioId) !== String(owner) || String(property._id) !== request.candidateId) return null;
+      images = property.imagenes;
+    }
+    const finalSource = await sourceFor(owner);
+    const finalRun = await ImportSyncRunModel.findOne({ _id: run._id, usuarioId: owner }).select("+plan").lean();
+    if (!finalRun || String(finalRun._id) !== String(run._id) || !sameSource(finalRun, finalSource, owner) || !reusable(finalRun) ||
+        ((finalRun.actorAdminId || finalRun.delegationId || delegation) && !matchesDelegatedRun(finalRun, delegation)) ||
+        finalRun.snapshotDigest !== current.snapshotDigest || JSON.stringify(finalRun.plan) !== JSON.stringify(current.plan) ||
+        newReviewDeadline(finalRun) !== newReviewDeadline(current) || !(+now() < until)) return null;
+    if (delegation) await delegation.assert(finalSource);
+    return Array.isArray(images) && typeof images[request.index] === "string" ? { url: images[request.index] } : null;
+  } });
   return {
-    evaluate,
+    evaluate, photo,
     async byId(id, owner, delegation) {
       let query = ImportSyncRunModel.findOne({ _id: id, usuarioId: owner });
       if (query?.select) query = query.select("+plan");

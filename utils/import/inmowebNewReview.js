@@ -1,4 +1,5 @@
 import { duplicateCandidates } from "../audit/inmowebDuplicateMatcher.js";
+import { photoReviewCount } from "./inmowebPhotoReview.js";
 import { duplicateComparisonRows } from "./crmDuplicateComparison.js";
 
 const text = value => String(value ?? "").replace(/<[^>]*>/g, " ")
@@ -45,7 +46,11 @@ export async function readInmowebNewReviews(run, snapshot, PropiedadModel, reque
       ? duplicateCandidates(incoming, existing, run.importSourceId, () => { skipped++; })
         .map(candidate => {
           const result = { ...candidate, reference: text(candidate.reference), title: text(candidate.title) };
-          try { result.comparison = duplicateComparisonRows(fields, byId.get(candidate.candidateId)); }
+          try {
+            const property = byId.get(candidate.candidateId);
+            result.comparison = duplicateComparisonRows(fields, property);
+            result.photoCounts = { crm: photoReviewCount(fields.fotos != null ? incoming.imagenes : []), home: photoReviewCount(property?.imagenes) };
+          }
           catch { skipped++; }
           return result;
         })
