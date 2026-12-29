@@ -31,7 +31,7 @@ export async function readInmowebNewReviews(run, snapshot, PropiedadModel, reque
   const existing = all.filter(p => p && String(p.usuarioId) === String(run.usuarioId));
   const byId = new Map(existing.map(property => [String(property._id), property]));
   const saved = request.review === "duplicates" ? await savedDifferentPairs(DifferentDecisionModel, run, request.externalId) : [];
-  const savedById = new Map(saved.map(row => [String(row.propiedadId), row.evidenceHash]));
+  const savedById = new Map(saved.map(row => [String(row.propiedadId), row]));
   return entries.flatMap(entry => {
     const records = snapshot.properties.filter(record => record.data.externalId === entry.externalId);
     if (records.length !== 1) return [];
@@ -45,9 +45,17 @@ export async function readInmowebNewReviews(run, snapshot, PropiedadModel, reque
     if (Array.isArray(incoming.imagenes) && !record.warnings.includes("INMOWEB_IMAGE_URL_REJECTED"))
       fields.fotos = incoming.imagenes.length;
     let skipped = 0, differentReviewedCount = 0;
+    const differentReviewed = [];
     const available = existing.filter(property => {
       const prior = savedById.get(String(property._id));
-      if (prior && prior === pairEvidenceHash(incoming, property)) { differentReviewedCount++; return false; }
+      if (prior && prior.evidenceHash === pairEvidenceHash(incoming, property)) {
+        differentReviewedCount++;
+        if (prior.reviewedAt && Number.isFinite(+new Date(prior.reviewedAt))) differentReviewed.push({
+          candidateId: String(property._id), reference: text(property.referencia), title: text(property.titulo),
+          evidenceHash: prior.evidenceHash, reviewedAt: new Date(prior.reviewedAt).toISOString()
+        });
+        return false;
+      }
       return true;
     });
     const candidates = request.review === "duplicates"
@@ -65,6 +73,6 @@ export async function readInmowebNewReviews(run, snapshot, PropiedadModel, reque
         })
       : undefined;
     // Descriptions/images are used internally by the matcher, never returned.
-    return [{ externalId: text(entry.externalId), fields, ...(candidates && { candidates, incomplete: skipped > 0, ...(DifferentDecisionModel && { differentReviewedCount }) }) }];
+    return [{ externalId: text(entry.externalId), fields, ...(candidates && { candidates, incomplete: skipped > 0, ...(DifferentDecisionModel && { differentReviewedCount, differentReviewed }) }) }];
   });
 }

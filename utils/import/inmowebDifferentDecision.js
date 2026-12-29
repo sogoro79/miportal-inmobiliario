@@ -23,6 +23,22 @@ export function parseDifferentDecision(body) {
   return { externalId: body.externalId, candidateId: body.candidateId.toLowerCase(), evidenceHash: body.evidenceHash };
 }
 
+export function parseUndoDifferentDecision(body) {
+  if (!body || typeof body !== "object" || Object.keys(body).length !== 4) return null;
+  const { reviewedAt, ...pair } = body;
+  const parsed = parseDifferentDecision(pair);
+  if (!parsed || typeof reviewedAt !== "string" || !Number.isFinite(Date.parse(reviewedAt)) ||
+      new Date(reviewedAt).toISOString() !== reviewedAt) return null;
+  return { ...parsed, reviewedAt };
+}
+
+export async function undoDifferentPair(model, scope, request) {
+  const result = await model.deleteOne({ usuarioId: scope.usuarioId, importSourceId: scope.importSourceId,
+    sourceIdentityHash: scope.sourceIdentityHash, externalId: request.externalId, propiedadId: request.candidateId,
+    evidenceHash: request.evidenceHash, reviewedAt: new Date(request.reviewedAt) });
+  return result.deletedCount === 1;
+}
+
 export async function savedDifferentPairs(model, run, externalId) {
   if (!model) return [];
   const rows = await model.find({ usuarioId: run.usuarioId, importSourceId: run.importSourceId,

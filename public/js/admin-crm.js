@@ -135,7 +135,9 @@
           { externalId: row.externalId, propiedadId: candidate.candidateId }),
         request => window.fetchCrmReviewPhoto(`/api/crm-import/admin/users/${encodeURIComponent(userId)}/runs/${encodeURIComponent(run.runId)}/review-photo?` + new URLSearchParams(request), adminToken),
         candidate => api("runs/" + run.runId + "/review-different", "POST",
-          { externalId: row.externalId, candidateId: candidate.candidateId, evidenceHash: candidate.evidenceHash }));
+          { externalId: row.externalId, candidateId: candidate.candidateId, evidenceHash: candidate.evidenceHash }),
+        pair => api("runs/" + run.runId + "/undo-different", "POST",
+          { externalId: row.externalId, candidateId: pair.candidateId, evidenceHash: pair.evidenceHash, reviewedAt: pair.reviewedAt }));
     }
     const reviewedDuplicates = run.results.filter(row => row.type === "REVIEWED_DUPLICATE");
     if (reviewedDuplicates.length) {

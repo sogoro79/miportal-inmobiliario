@@ -1,3 +1,4 @@
+import { undoDifferentPair } from "./inmowebDifferentDecision.js";
 import { createPhotoReviewLoader } from "./inmowebPhotoReview.js";
 import { attachCrmNewCards } from "./crmNewCard.js";
 import { newReviewDeadline } from "./inmowebReviewWindow.js";
@@ -228,7 +229,7 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
     if (delegation) await delegation.assert(finalSource);
     return Array.isArray(images) && typeof images[request.index] === "string" ? { url: images[request.index] } : null;
   } });
-  async function recordDifferent({ run, owner, delegation }, request) {
+  async function changeDifferent({ run, owner, delegation }, request, undo = false) {
     const conflict = () => Object.assign(new Error("Revisión desactualizada"), { status: 409 });
     if (!DifferentDecisionModel || !request) throw conflict();
     const source = await sourceFor(owner);
@@ -237,15 +238,31 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
     if (delegation) await delegation.assert(source);
     // A write requires fresh import-window evidence; the longer window is read-only.
     const dto = await evaluate(run, owner, source, delegation, { externalId: request.externalId, review: "duplicates" });
-    const candidate = dto.newReviews?.find(row => row.externalId === request.externalId)?.candidates
+    const review = dto.newReviews?.find(row => row.externalId === request.externalId);
+    const candidate = (undo ? review?.differentReviewed : review?.candidates)
       ?.find(row => row.candidateId === request.candidateId);
-    if (!candidate || candidate.evidenceHash !== request.evidenceHash || dto.snapshotState !== "valid" ||
+    if (!candidate || candidate.evidenceHash !== request.evidenceHash || (undo && candidate.reviewedAt !== request.reviewedAt) || dto.snapshotState !== "valid" ||
         !dto.results.some(row => row.type === "NEW" && row.externalId === request.externalId) ||
         !(+now() < +new Date(dto.snapshotExpiresAt))) throw conflict();
     await DifferentDecisionModel.init();
     const finalSource = await sourceFor(owner);
     if (!sameSource(run, finalSource, owner) || !(+now() < Math.min(+new Date(run.expiresAt), +new Date(dto.snapshotExpiresAt)))) throw conflict();
     if (delegation) await delegation.assert(finalSource);
+    if (undo) {
+      const current = await ImportSyncRunModel.findOne({ _id: run._id, usuarioId: owner }).select("+plan").lean();
+      const currentSource = await sourceFor(owner);
+      if (!current || String(current._id) !== String(run._id) || !reusable(current) ||
+          !sameSource(current, currentSource, owner) ||
+          ((current.actorAdminId || current.delegationId || delegation) && !matchesDelegatedRun(current, delegation)) ||
+          current.snapshotDigest !== run.snapshotDigest || JSON.stringify(current.plan) !== JSON.stringify(run.plan) ||
+          !(+now() < Math.min(+new Date(current.expiresAt), +new Date(dto.snapshotExpiresAt)))) throw conflict();
+      if (delegation) await delegation.assert(currentSource);
+      // Do not remove a replacement decision written after this operator read it.
+      if (!await undoDifferentPair(DifferentDecisionModel, {
+        usuarioId: owner, importSourceId: finalSource._id, sourceIdentityHash: finalSource.feedUrlHash
+      }, request)) throw conflict();
+      return { ok: true };
+    }
     await DifferentDecisionModel.updateOne({ usuarioId: owner, importSourceId: finalSource._id,
       sourceIdentityHash: finalSource.feedUrlHash, externalId: request.externalId, propiedadId: request.candidateId },
       { $set: { evidenceHash: candidate.evidenceHash, reviewedBy: delegation?.actorAdminId || owner, reviewedAt: now() } },
@@ -253,7 +270,9 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
     return { ok: true };
   }
   return {
-    evaluate, photo, recordDifferent,
+    evaluate, photo,
+    recordDifferent: (context, request) => changeDifferent(context, request),
+    undoDifferent: (context, request) => changeDifferent(context, request, true),
     async byId(id, owner, delegation) {
       let query = ImportSyncRunModel.findOne({ _id: id, usuarioId: owner });
       if (query?.select) query = query.select("+plan");
