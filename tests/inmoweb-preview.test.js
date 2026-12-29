@@ -21,7 +21,7 @@ const record = fixture.match(/<propiedad\b[\s\S]*?<\/propiedad>/)[0];
 const preview = xml => safeInmowebPreview(analyzeFeedXml(xml, { feedType: "inmoweb" }));
 
 async function withApp(xml, callback, { failure } = {}) {
-  const user = { _id: userId, plan: "gratis", activo: true };
+  const user = { _id: userId, plan: "gratis", activo: true, tipoProfesional: "inmobiliaria" };
   const previous = Usuario.findById;
   const secret = process.env.JWT_SECRET;
   process.env.JWT_SECRET = "inmoweb-preview-test-secret";
