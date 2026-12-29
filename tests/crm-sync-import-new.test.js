@@ -518,7 +518,7 @@ test("inactive plan retains a safe code without changing Phase 2 eligibility", a
 
 test("actual Phase 2 quota rejection -> HTTP safe code -> UI message and stored failed run", async () => {
   const old = Usuario.findById, secret = process.env.JWT_SECRET;
-  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true });
+  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true, tipoProfesional: "inmobiliaria" });
   const h = harness({ plan: "gratis" }); h.state.properties.push({ usuarioId: U }, { usuarioId: U });
   const data = safeRunSummary(h.state.run);
   const app = express(), pass = (req, res, next) => next(); app.use(express.json());
@@ -741,7 +741,7 @@ function http(app, method, url, body, auth = true) {
 }
 test("HTTP NEW requires auth, strict body and req.user ownership, GET returns receipts", async () => {
   const old = Usuario.findById, secret = process.env.JWT_SECRET;
-  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true });
+  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true, tipoProfesional: "inmobiliaria" });
   const h = harness(), app = express(), pass = (req, res, next) => next(); app.use(express.json());
   app.use("/api/crm-import", createCrmImportRouter({ ...h.dependencies, importNewSync: h.run,
     newImportRateLimitMiddleware: pass, newImportUserRateLimitMiddleware: pass }));
@@ -766,7 +766,7 @@ test("HTTP NEW requires auth, strict body and req.user ownership, GET returns re
 });
 test("HTTP InmoWeb OFF rejects NEW safely, GET preserves pending activation and no work starts", async () => {
   const old = Usuario.findById, secret = process.env.JWT_SECRET;
-  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true });
+  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true, tipoProfesional: "inmobiliaria" });
   const h = inmoHarness({ enabled: false }), app = express(), pass = (req, res, next) => next(); app.use(express.json());
   app.use("/api/crm-import", createCrmImportRouter({ ...h.dependencies, importNewSync: h.run, ProviderSnapshotModel: providerSnapshotStore().Model,
     newImportRateLimitMiddleware: pass, newImportUserRateLimitMiddleware: pass }));
@@ -784,7 +784,7 @@ test("HTTP InmoWeb OFF rejects NEW safely, GET preserves pending activation and 
 });
 test("HTTP InmoWeb rejects a partially authorized batch with a safe code and no side effects", async () => {
   const old = Usuario.findById, secret = process.env.JWT_SECRET;
-  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true });
+  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true, tipoProfesional: "inmobiliaria" });
   const h = inmoHarness({ count: 2, allowlist: "IW-0", photos: 1 });
   const before = structuredClone(h.state), effects = structuredClone(h.effects);
   const app = express(), pass = (req, res, next) => next(); app.use(express.json());
@@ -959,7 +959,7 @@ test("generic XML NEW retains refetch and never accesses provider snapshot persi
 
 test("HTTP latest InmoWeb run is authenticated, read-only and restores persisted evidence after restart", async () => {
   const old = Usuario.findById, secret = process.env.JWT_SECRET;
-  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true });
+  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true, tipoProfesional: "inmobiliaria" });
   const h = await realLeaseHarness({ persisted: true });
   const runs = h.dependencies.ImportSyncRunModel;
   const app = express(); app.use(express.json());

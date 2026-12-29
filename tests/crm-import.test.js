@@ -91,6 +91,7 @@ function makeUsuario(overrides = {}) {
   return {
     _id: USER_ID,
     nombre: "Profesional",
+    tipoProfesional: "inmobiliaria",
     email: "pro@example.test",
     plan: "lanzamiento_2026",
     planActivo: true,
@@ -886,5 +887,67 @@ test("confirmar duplicado exige autenticación y evidencia de la pareja", async 
     assert.equal((await request(app, path, { method: "POST", body })).status, 401);
     for (const bad of [{ externalId: "A", propiedadId: OTHER_ID }, { ...body, usuarioId: OTHER_ID }, { ...body, evidenceHash: "bad" }])
       assert.equal((await request(app, path, { method: "POST", body: bad, headers: authHeaderFor() })).status, 400);
+  } finally { restore(); }
+});
+
+test("CRM personal exige cuenta profesional o VIP en todas las rutas, antes de operar", async () => {
+  const calls = [];
+  const user = makeUsuario({ tipoProfesional: "", plan: "gratis", planActivo: false });
+  const { app, restore } = createApp({
+    user,
+    fetchFeedXml: async () => { calls.push("feed"); throw new Error("No debe consultar el feed"); },
+    simulateSync: async () => { calls.push("simulate"); throw new Error("No debe simular"); },
+    importSelected: async () => { calls.push("import"); throw new Error("No debe importar"); },
+    syncSourceManager: {
+      get: async () => { calls.push("source"); return {}; },
+      configure: async () => { calls.push("configure"); return {}; }
+    }
+  });
+  const base = "/api/crm-import";
+  const run = "/sync/runs/507f1f77bcf86cd799439077";
+  const routes = [
+    ["POST", "/analyze"], ["POST", "/import"], ["GET", "/sync/source"], ["PUT", "/sync/source"],
+    ["POST", "/sync/simulate"], ["POST", "/sync/apply"], ["POST", "/sync/import-new"],
+    ["POST", "/sync/hide-missing"], ["POST", "/sync/restore-reappeared"], ["POST", "/sync/enroll"],
+    ["GET", "/sync/latest-run"], ["GET", run], ["GET", run + "/review-photo"],
+    ["POST", run + "/review-different"], ["POST", run + "/review-duplicate"], ["POST", run + "/undo-different"]
+  ];
+  try {
+    // Even a signed token containing professional claims cannot override the database.
+    const headers = { Authorization: `Bearer ${jwt.sign({ id: USER_ID, tipoProfesional: "inmobiliaria", plan: "vip" }, "test-secret")}` };
+    for (const [method, path] of routes) {
+      const response = await request(app, base + path, { method, headers });
+      assert.equal(response.status, 403, method + " " + path);
+      assert.equal(response.body.code, "CRM_ACCESS_FORBIDDEN", path);
+    }
+    assert.deepEqual(calls, []);
+    assert.equal((await request(app, base + "/sync/source", { method: "GET" })).status, 401);
+    const invalid = await request(app, base + "/sync/source", { method: "GET", headers: authHeaderFor(OTHER_ID) });
+    assert.equal(invalid.status, 401);
+  } finally { restore(); }
+});
+
+test("CRM conserva acceso profesional y VIP, y revalida el perfil en cada petición", async () => {
+  const user = makeUsuario({ plan: "gratis", planActivo: false, tipoProfesional: "inmobiliaria" });
+  const calls = [];
+  const { app, restore } = createApp({ user, syncSourceManager: { get: async id => { calls.push(id); return { configured: false }; } } });
+  const path = "/api/crm-import/sync/source";
+  const options = { method: "GET", headers: authHeaderFor() };
+  try {
+    for (const tipo of ["inmobiliaria", "agente_autonomo", "otro_profesional_inmobiliario"]) {
+      user.tipoProfesional = tipo;
+      assert.equal((await request(app, path, options)).status, 200);
+    }
+    user.tipoProfesional = "";
+    for (const plan of ["vip", "vip_trial"]) {
+      user.plan = plan;
+      assert.equal((await request(app, path, options)).status, 200);
+    }
+    user.plan = "gratis";
+    assert.equal((await request(app, path, options)).status, 403);
+    user.tipoProfesional = "inmobiliaria";
+    user.activo = false;
+    assert.equal((await request(app, path, options)).status, 403);
+    assert.deepEqual(calls, Array(5).fill(USER_ID));
   } finally { restore(); }
 });

@@ -35,6 +35,7 @@ function buildUserRequest(usuario) {
     _id: usuario._id,
     nombre: usuario.nombre,
     email: usuario.email,
+    tipoProfesional: usuario.tipoProfesional || "",
     plan: usuario.plan || "gratis",
     planActivo: usuario.planActivo || false,
     trialAccepted: usuario.trialAccepted || false,
