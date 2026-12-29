@@ -1,4 +1,4 @@
-import { parseDifferentDecision } from "../utils/import/inmowebDifferentDecision.js";
+import { parseDifferentDecision, parseUndoDifferentDecision } from "../utils/import/inmowebDifferentDecision.js";
 import InmowebDifferentDecision from "../models/InmowebDifferentDecision.js";
 import { parsePhotoReviewQuery, sendReviewPhoto } from "../utils/import/inmowebPhotoReview.js";
 import { parseNewReviewQuery } from "../utils/import/inmowebNewReview.js";
@@ -315,6 +315,21 @@ export function createCrmImportRouter({
     } catch (error) {
       return res.status([403, 404, 409].includes(error.status) ? error.status : 503)
         .json({ error: "No se pudo guardar la revisión. Actualiza la simulación." });
+    }
+  });
+
+  router.post("/sync/runs/:id/undo-different", requireAuth, securityRateLimits.crmSyncApplyByUser, securityRateLimits.crmSyncApply, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    const request = parseUndoDifferentDecision(req.body);
+    if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || !request || Object.keys(req.query || {}).length)
+      return res.status(400).json({ error: "Solicitud no válida." });
+    try {
+      const run = await ImportSyncRunModel.findOne({ _id: req.params.id, usuarioId: req.user.id, feedType: "inmoweb" }).select("+plan").lean();
+      if (!run || String(run.usuarioId) !== req.user.id) return res.status(404).json({ error: "Revisión no disponible." });
+      return res.json(await runReader.undoDifferent({ run, owner: req.user.id }, request));
+    } catch (error) {
+      return res.status([403, 404, 409].includes(error.status) ? error.status : 503)
+        .json({ error: "No se pudo deshacer la revisión. Actualiza la simulación." });
     }
   });
 

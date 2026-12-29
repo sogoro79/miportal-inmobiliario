@@ -342,3 +342,45 @@ test("different decisions suppress only the exact unchanged pair and never chang
   await assert.rejects(() => reader.recordDifferent({ run: h.run, owner }, request), { status: 409 });
   assert.equal(stored.length, 1);
 });
+
+test("undo restores the exact active candidate, not other decisions or properties", async () => {
+  const first = "507f1f77bcf86cd799439095", second = "507f1f77bcf86cd799439096";
+  const h = setup({ portfolio: [{ ...data, _id: first, usuarioId: owner }, { ...data, _id: second, usuarioId: owner }] });
+  const stored = [];
+  h.options.DifferentDecisionModel = {
+    async init() {},
+    find: () => ({ lean: async () => stored }),
+    async updateOne(filter, update) { stored.push({ ...filter, ...update.$set }); },
+    async deleteOne(filter) {
+      const index = stored.findIndex(row => Object.entries(filter).every(([key, value]) => String(row[key]) === String(value)));
+      if (index === -1) return { deletedCount: 0 };
+      stored.splice(index, 1); return { deletedCount: 1 };
+    }
+  };
+  const reader = createInmowebRunReader(h.options), context = { run: h.run, owner };
+  const before = structuredClone(h.properties);
+  const initial = await h.evaluate();
+  for (const c of initial.newReviews[0].candidates) await reader.recordDifferent(context, {
+    externalId: data.externalId, candidateId: c.candidateId, evidenceHash: c.evidenceHash
+  });
+  const review = (await h.evaluate()).newReviews[0];
+  assert.equal(review.differentReviewedCount, 2);
+  assert.equal(review.candidates.length, 0);
+  const pair = review.differentReviewed.find(c => c.candidateId === first);
+  const request = { externalId: data.externalId, candidateId: first, evidenceHash: pair.evidenceHash, reviewedAt: pair.reviewedAt };
+  await assert.rejects(() => reader.undoDifferent(context, { ...request, reviewedAt: "2020-01-01T00:00:00.000Z" }), { status: 409 });
+  await assert.rejects(() => reader.undoDifferent({ ...context, owner: "foreign" }, request), { status: 409 });
+  assert.equal(stored.length, 2);
+  assert.deepEqual(await reader.undoDifferent(context, request), { ok: true });
+  const after = await h.evaluate();
+  assert.deepEqual(after.newReviews[0].candidates.map(c => c.candidateId), [first]);
+  assert.deepEqual(after.newReviews[0].differentReviewed.map(c => c.candidateId), [second]);
+  assert.equal(after.newImportEligible, initial.newImportEligible);
+  assert.deepEqual(h.properties, before);
+  await assert.rejects(() => reader.undoDifferent(context, request), { status: 409 });
+  const remaining = after.newReviews[0].differentReviewed[0];
+  h.advance(300001);
+  await assert.rejects(() => reader.undoDifferent(context, { externalId: data.externalId, candidateId: second,
+    evidenceHash: remaining.evidenceHash, reviewedAt: remaining.reviewedAt }), { status: 409 });
+  assert.equal(stored.length, 1);
+});

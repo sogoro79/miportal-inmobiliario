@@ -1,4 +1,4 @@
-import { parseDifferentDecision } from "../utils/import/inmowebDifferentDecision.js";
+import { parseDifferentDecision, parseUndoDifferentDecision } from "../utils/import/inmowebDifferentDecision.js";
 import { parsePhotoReviewQuery, sendReviewPhoto } from "../utils/import/inmowebPhotoReview.js";
 import { parseNewReviewQuery } from "../utils/import/inmowebNewReview.js";
 import { INMOWEB_UNAVAILABLE, INMOWEB_UNAVAILABLE_MESSAGE } from "../utils/import/inmowebAvailability.js";
@@ -211,6 +211,15 @@ export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantMod
       feedType: "inmoweb", actorAdminId: delegation.actorAdminId, delegationId: delegation.id }).select("+plan").lean();
     if (!run) return res.status(404).json({ error: "Revisión no disponible." });
     res.json(await runReader.recordDifferent({ run, owner: userId, delegation }, request));
+  }));
+  router.post("/runs/:runId/undo-different", ...importLimits, handle(async (req, res) => {
+    const request = parseUndoDifferentDecision(req.body);
+    if (!id.safeParse(req.params.runId).success || !request || Object.keys(req.query || {}).length) return res.status(400).json({ error: "Solicitud no válida." });
+    const { userId, source, delegation } = await permitted(req);
+    const run = await ImportSyncRunModel.findOne({ _id: req.params.runId, usuarioId: userId, importSourceId: source._id,
+      feedType: "inmoweb", actorAdminId: delegation.actorAdminId, delegationId: delegation.id }).select("+plan").lean();
+    if (!run) return res.status(404).json({ error: "Revisión no disponible." });
+    res.json(await runReader.undoDifferent({ run, owner: userId, delegation }, request));
   }));
   router.post("/runs/:runId/review-duplicate", handle(async (req, res) => {
     if (!id.safeParse(req.params.runId).success) return res.status(400).json({ error: "Revisión no válida." });

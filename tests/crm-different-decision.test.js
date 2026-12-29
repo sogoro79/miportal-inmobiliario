@@ -45,3 +45,45 @@ test("shared UI explicitly confirms a pair, sends only that pair and reports sav
   approve = true; await button.onclick(); assert.deepEqual(sent, [candidate]);
   assert.ok(flatten(root).some(n => n.textContent?.startsWith("Decisión guardada.")));
 });
+
+test("undo is strict and deletes only the exact scoped decision and revision", async () => {
+  const { parseUndoDifferentDecision, undoDifferentPair } = await import("../utils/import/inmowebDifferentDecision.js");
+  const reviewedAt = "2026-12-28T22:20:00.000Z";
+  const undo = { ...request, reviewedAt };
+  assert.deepEqual(parseUndoDifferentDecision(undo), undo);
+  for (const bad of [request, { ...undo, reviewedAt: "yesterday" }, { ...undo, usuarioId: owner }])
+    assert.equal(parseUndoDifferentDecision(bad), null);
+  const scope = { usuarioId: owner, importSourceId: source, sourceIdentityHash: "a".repeat(64) };
+  let count = 1;
+  const model = { async deleteOne(filter) {
+    assert.deepEqual(filter, { ...scope, externalId: request.externalId, propiedadId: candidate, evidenceHash, reviewedAt: new Date(reviewedAt) });
+    return { deletedCount: count-- };
+  } };
+  assert.equal(await undoDifferentPair(model, scope, undo), true);
+  assert.equal(await undoDifferentPair(model, scope, undo), false);
+});
+
+test("shared undo UI shows only saved pairs, asks for confirmation, and disables stale writes", async () => {
+  function element(tag) { return { tag, children: [], setAttribute() {}, append(n) { this.children.push(n); }, replaceChildren() { this.children = []; } }; }
+  const window = {}, root = element("div"), sent = [], flatten = n => [n, ...n.children.flatMap(flatten)];
+  let approve = false, time = Date.now();
+  class Clock extends Date { static now() { return time; } }
+  vm.runInNewContext(fs.readFileSync(new URL("../public/js/inmoweb-comparison.js", import.meta.url), "utf8"),
+    { window, document: { createElement: element }, Date: Clock, setTimeout() {}, confirm: () => approve });
+  const expiry = new Date(time + 60000).toISOString();
+  const saved = { candidateId: candidate, evidenceHash, reference: "CH763", title: "Otra casa", reviewedAt: "2026-12-28T22:20:00.000Z" };
+  const run = { runId: "A", newReviewExpiresAt: new Date(time + 120000).toISOString(), expiresAt: expiry, snapshotExpiresAt: expiry, snapshotState: "valid",
+    newReviews: [{ externalId: "A", fields: { referencia: "CH911" }, candidates: [], differentReviewedCount: 1, differentReviewed: [saved] }] };
+  window.renderInmowebNewReview(root, run, "A", async () => run, undefined, undefined, undefined, async pair => { sent.push(pair); return { ok: true }; });
+  const review = flatten(root).find(n => n.textContent === "Revisar posibles duplicados");
+  await review.onclick();
+  assert.ok(flatten(root).some(n => n.textContent === "CH911 frente a CH763"));
+  let button = flatten(root).find(n => n.textContent === "Deshacer decisión");
+  await button.onclick(); assert.equal(sent.length, 0);
+  approve = true; await button.onclick(); assert.deepEqual(sent, [saved]);
+  assert.ok(flatten(root).some(n => n.textContent?.startsWith("Decisión deshecha.")));
+  time += 60001;
+  await review.onclick();
+  button = flatten(root).find(n => n.textContent === "Deshacer decisión");
+  assert.equal(button.disabled, true); await button.onclick(); assert.equal(sent.length, 1);
+});
