@@ -22,10 +22,6 @@ const applyChange = z.object({
   field: z.enum(["precio", "titulo", "descripcion", "habitaciones", "banos", "superficie", "tipoOperacion", "garaje", "piscina", "terraza"]),
   expectedContentRevision: z.number().int().min(0)
 }).strict();
-const duplicateDecision = z.object({
-  externalId: z.string().trim().min(1).max(200).refine(v => !/https?:\/\/|[<>&?=\u0000-\u001f]/i.test(v)),
-  propiedadId: id
-}).strict();
 const authorization = z.discriminatedUnion("enabled", [
   z.object({ enabled: z.literal(true), expressConsentConfirmed: z.literal(true) }).strict(),
   z.object({ enabled: z.literal(false) }).strict()
@@ -205,7 +201,7 @@ export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantMod
   }));
   router.post("/runs/:runId/review-different", ...importLimits, handle(async (req, res) => {
     const request = parseDifferentDecision(req.body);
-    if (!id.safeParse(req.params.runId).success || !request) return res.status(400).json({ error: "Solicitud no válida." });
+    if (!id.safeParse(req.params.runId).success || !request || Object.keys(req.query || {}).length) return res.status(400).json({ error: "Solicitud no válida." });
     const { userId, source, delegation } = await permitted(req);
     const run = await ImportSyncRunModel.findOne({ _id: req.params.runId, usuarioId: userId, importSourceId: source._id,
       feedType: "inmoweb", actorAdminId: delegation.actorAdminId, delegationId: delegation.id }).select("+plan").lean();
@@ -221,29 +217,14 @@ export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantMod
     if (!run) return res.status(404).json({ error: "Revisión no disponible." });
     res.json(await runReader.undoDifferent({ run, owner: userId, delegation }, request));
   }));
-  router.post("/runs/:runId/review-duplicate", handle(async (req, res) => {
-    if (!id.safeParse(req.params.runId).success) return res.status(400).json({ error: "Revisión no válida." });
-    const body = duplicateDecision.safeParse(req.body);
-    if (!body.success || !DuplicateDecisionModel) return res.status(400).json({ error: "Selección no válida." });
+  router.post("/runs/:runId/review-duplicate", ...importLimits, handle(async (req, res) => {
+    const request = parseDifferentDecision(req.body);
+    if (!id.safeParse(req.params.runId).success || !request) return res.status(400).json({ error: "Solicitud no válida." });
     const { userId, source, delegation } = await permitted(req);
-    let query = ImportSyncRunModel.findOne({ _id: req.params.runId, usuarioId: userId, importSourceId: source._id,
-      feedType: "inmoweb", actorAdminId: delegation.actorAdminId, delegationId: delegation.id });
-    if (query?.select) query = query.select("+plan");
-    if (query?.lean) query = query.lean();
-    const run = await query;
-    if (!run) return res.status(404).json({ error: "Revisión no encontrada." });
-    const reviewed = await runReader.evaluate(run, userId, source, delegation,
-      { review: "duplicates", externalId: body.data.externalId });
-    const candidate = reviewed?.newReviews?.find(row => row.externalId === body.data.externalId)?.candidates
-      ?.find(row => row.candidateId === body.data.propiedadId);
-    if (!candidate) return res.status(409).json({ error: "El candidato ya no pertenece a esta revisión. Vuelve a simular." });
-    const property = await PropiedadModel.findOne({ _id: body.data.propiedadId, usuarioId: userId }).select("_id").lean();
-    if (!property) return res.status(409).json({ error: "El anuncio relacionado ya no está disponible." });
-    await delegation.assert(source);
-    await DuplicateDecisionModel.updateOne({ usuarioId: userId, importSourceId: source._id, externalId: body.data.externalId },
-      { $set: { propiedadId: property._id, reviewedBy: delegation.actorAdminId, reviewedAt: new Date(),
-        sourceIdentityHash: source.feedUrlHash, active: true } }, { upsert: true, runValidators: true });
-    res.json({ ok: true });
+    const run = await ImportSyncRunModel.findOne({ _id: req.params.runId, usuarioId: userId, importSourceId: source._id,
+      feedType: "inmoweb", actorAdminId: delegation.actorAdminId, delegationId: delegation.id }).select("+plan").lean();
+    if (!run) return res.status(404).json({ error: "Revisión no disponible." });
+    res.json(await runReader.recordDuplicate({ run, owner: userId, delegation }, request));
   }));
 
   router.post("/runs/:runId/apply-change", handle(async (req, res) => {

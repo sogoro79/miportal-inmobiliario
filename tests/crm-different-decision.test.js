@@ -87,3 +87,25 @@ test("shared undo UI shows only saved pairs, asks for confirmation, and disables
   button = flatten(root).find(n => n.textContent === "Deshacer decisión");
   assert.equal(button.disabled, true); await button.onclick(); assert.equal(sent.length, 1);
 });
+
+test("extended review enables all three decisions after five minutes, never after thirty", async () => {
+  function element(tag) { return { tag, children: [], setAttribute() {}, append(n) { this.children.push(n); }, replaceChildren() { this.children = []; } }; }
+  let time=Date.now(); const start=time, sent=[], window={}, root=element("div"), flatten=n=>[n,...n.children.flatMap(flatten)];
+  class Clock extends Date { static now() { return time; } }
+  vm.runInNewContext(fs.readFileSync(new URL("../public/js/inmoweb-comparison.js",import.meta.url),"utf8"),
+    {window,document:{createElement:element},Date:Clock,setTimeout(){},confirm:()=>true});
+  const short=new Date(start+300000).toISOString(), long=new Date(start+1800000).toISOString();
+  const run={runId:"A",newReviewExpiresAt:long,decisionReviewExpiresAt:long,snapshotExpiresAt:short,expiresAt:short,snapshotState:"unavailable",
+    newReviews:[{externalId:"A",fields:{},candidates:[{candidateId:candidate,evidenceHash,comparison:[]}],
+      differentReviewedCount:1,differentReviewed:[{candidateId:"507f1f77bcf86cd799439096",evidenceHash,reviewedAt:new Date(start).toISOString()}]}]};
+  const act=kind=>async()=>{sent.push(kind);return {ok:true}};
+  time=start+600000;
+  window.renderInmowebNewReview(root,run,"A",async()=>run,act("duplicate"),undefined,act("different"),act("undo"));
+  const review=flatten(root).find(n=>n.textContent==="Revisar posibles duplicados");
+  for (const [label,kind] of [["Son inmuebles diferentes","different"],["Deshacer decisión","undo"],["Marcar como duplicado revisado","duplicate"]]) {
+    await review.onclick(); const button=flatten(root).find(n=>n.textContent===label);
+    assert.ok(button);assert.equal(button.disabled,false);await button.onclick();assert.equal(sent.at(-1),kind);
+  }
+  await review.onclick();const button=flatten(root).find(n=>n.textContent==="Deshacer decisión");
+  time=start+1800000;await button.onclick();assert.deepEqual(sent,["different","undo","duplicate"]);
+});

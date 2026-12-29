@@ -269,7 +269,7 @@ test("router registra configuracion, vinculacion, simulacion y apply manual", ()
   assert.deepEqual(routes, [["/sync/source", ["get"]], ["/sync/source", ["put"]], ["/sync/simulate", ["post"]],
     ["/sync/apply", ["post"]], ["/sync/import-new", ["post"]], ["/sync/hide-missing", ["post"]],
     ["/sync/restore-reappeared", ["post"]],
-    ["/sync/enroll", ["post"]], ["/sync/latest-run", ["get"]], ["/sync/runs/:id/review-different", ["post"]], ["/sync/runs/:id/undo-different", ["post"]], ["/sync/runs/:id/review-photo", ["get"]], ["/sync/runs/:id", ["get"]]]);
+    ["/sync/enroll", ["post"]], ["/sync/latest-run", ["get"]], ["/sync/runs/:id/review-duplicate", ["post"]], ["/sync/runs/:id/review-different", ["post"]], ["/sync/runs/:id/undo-different", ["post"]], ["/sync/runs/:id/review-photo", ["get"]], ["/sync/runs/:id", ["get"]]]);
 });
 
 test("GET/PUT fuente sync requieren auth y solo permiten el propietario autenticado", async () => {
@@ -875,5 +875,16 @@ test("deshacer coincidencias requiere login y una decisión exacta", async () =>
     for (const extra of [{ usuarioId: OTHER_ID }, { url: "https://example.test/private" }, { reviewedAt: "invalid" }]) {
       assert.equal((await request(app, path, { method: "POST", body: { ...body, ...extra }, headers: authHeaderFor() })).status, 400);
     }
+  } finally { restore(); }
+});
+
+test("confirmar duplicado exige autenticación y evidencia de la pareja", async () => {
+  const { app, restore } = createApp();
+  const path = "/api/crm-import/sync/runs/" + USER_ID + "/review-duplicate";
+  const body = { externalId: "A", candidateId: OTHER_ID, evidenceHash: "a".repeat(64) };
+  try {
+    assert.equal((await request(app, path, { method: "POST", body })).status, 401);
+    for (const bad of [{ externalId: "A", propiedadId: OTHER_ID }, { ...body, usuarioId: OTHER_ID }, { ...body, evidenceHash: "bad" }])
+      assert.equal((await request(app, path, { method: "POST", body: bad, headers: authHeaderFor() })).status, 400);
   } finally { restore(); }
 });
