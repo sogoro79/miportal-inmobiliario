@@ -87,6 +87,8 @@ export const securityRateLimits = {
   alertCreate: createSecurityRateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyPrefix: "alert-create" }),
   chatMessage: createSecurityRateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyPrefix: "chat-message" }),
   propertyUpload: createSecurityRateLimit({ windowMs: 60 * 60 * 1000, max: 20, keyPrefix: "property-upload" }),
+  crmReviewDecision: createSecurityRateLimit({ windowMs: 60 * 1000, max: 40, keyPrefix: "crm-review-decision" }),
+  crmReviewDecisionByUser: createUserSecurityRateLimit({ windowMs: 60 * 1000, max: 30, keyPrefix: "crm-review-decision" }),
   crmReviewPhoto: createSecurityRateLimit({ windowMs: 60 * 1000, max: 40, keyPrefix: "crm-review-photo" }),
   crmReviewPhotoByUser: createUserSecurityRateLimit({ windowMs: 60 * 1000, max: 30, keyPrefix: "crm-review-photo" }),
   crmImportAnalyze: createSecurityRateLimit({ windowMs: 60 * 60 * 1000, max: 10, keyPrefix: "crm-import-analyze" }),

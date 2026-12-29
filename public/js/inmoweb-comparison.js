@@ -184,8 +184,11 @@
             append(detail, "h5", "Posibles coincidencias");
             append(detail, "p", "Compara los datos de cada candidato. Las coincidencias no demuestran que sea el mismo inmueble; la puntuación del detector no es una probabilidad.");
             const markButtons = [];
-            const writeUntil = Math.min(Date.parse(current.snapshotExpiresAt), Date.parse(current.expiresAt), expires, currentExpiry);
-            const writeValid = () => current.snapshotState === "valid" && Date.now() < writeUntil;
+            const extended = Date.parse(current.decisionReviewExpiresAt);
+            const writeUntil = Number.isFinite(extended) ? Math.min(extended, expires, currentExpiry)
+              : Math.min(Date.parse(current.snapshotExpiresAt), Date.parse(current.expiresAt), expires, currentExpiry);
+            const writeValid = () => Date.now() < writeUntil && (Number.isFinite(extended) || current.snapshotState === "valid");
+            if (Number.isFinite(extended)) append(detail, "p", "Puedes guardar o deshacer decisiones durante 30 minutos. Se comprobarán los datos antes de guardar; para importar, sigue vigente el límite de 5 minutos.");
             if (fresh.incomplete) append(detail, "p", "Revisión parcial: algunas propiedades no se pudieron comparar.");
             if (fresh.differentReviewedCount > 0) append(detail, "p", fresh.differentReviewedCount + " coincidencia(s) descartada(s) previamente como inmuebles diferentes. Se volverán a revisar si cambian los datos.");
             if (fresh.differentReviewed?.length) {
@@ -256,24 +259,27 @@
                   }
                 };
               }
-              if (typeof markDuplicate === "function" && candidate.candidateId) {
+              if (typeof markDuplicate === "function" && candidate.candidateId && candidate.evidenceHash) {
                 const mark = append(card, "button", "Marcar como duplicado revisado");
                 mark.type = "button";
                 mark.className = "crm-duplicate-mark";
+                mark.disabled = !writeValid();
+                if (!mark.disabled) setTimeout(() => { mark.disabled = true; }, Math.max(0, writeUntil - Date.now() + 1));
                 markButtons.push(mark);
                 mark.onclick = async () => {
                   if (mark.disabled) return;
-                  if (!(Date.now() < Math.min(expires, currentExpiry))) return unavailable();
+                  if (!writeValid()) return unavailable();
                   if (typeof confirm === "function" && !confirm("¿Confirmas que el inmueble nuevo y este anuncio existente son el mismo? Se guardará la revisión como duplicado; no se modificará el anuncio publicado.")) return;
                   markButtons.forEach(b => { b.disabled = true; });
                   buttons.forEach(b => { b.disabled = true; });
                   try {
-                    await markDuplicate(candidate);
+                    const result = await markDuplicate(candidate);
+                    if (result?.ok !== true) throw new Error("Unconfirmed");
                     detail.replaceChildren();
                     append(detail, "p", "Duplicado revisado guardado. Vuelve a simular para separarlo de los anuncios nuevos.");
                   } catch {
-                    markButtons.forEach(b => { b.disabled = false; });
-                    append(card, "p", "No se pudo guardar la revisión. Vuelve a simular y comprueba el candidato.");
+                    detail.replaceChildren();
+                    append(detail, "p", "No se pudo guardar la revisión. Vuelve a simular y comprueba el candidato.");
                   } finally {
                     buttons.forEach(b => { b.disabled = false; });
                   }

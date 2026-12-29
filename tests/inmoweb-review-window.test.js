@@ -26,7 +26,7 @@ async function setup(t){
   const options={providerSnapshots:snapshots,now:()=>new Date(time),env,
     PropiedadModel:{find(){portfolios++;return q([])}},ImportSourceModel:{findOne:()=>q(source)},ImportSyncRunModel:{findOne:()=>q(run)}};
   const args={run,source,usuarioId:run.usuarioId};
-  return {db,run,source,args,snapshots,options,initial,advance:ms=>{time=initial+ms},revoke:()=>{revoked=true},portfolios:()=>portfolios,
+  return {db,run,source,args,snapshots,options,delegation,initial,advance:ms=>{time=initial+ms},revoke:()=>{revoked=true},portfolios:()=>portfolios,
     review:(externalId=snap.properties[0].data.externalId,review='ficha')=>createInmowebRunReader(options).evaluate(run,run.usuarioId,source,delegation,{externalId,review}),
     normal:()=>createInmowebRunReader(options).evaluate(run,run.usuarioId,source,delegation)};
 }
@@ -122,4 +122,45 @@ test("NEW cards remain readable after minute five without enabling import or que
   }
   h.advance(1800000);
   assert.ok((await h.normal()).results.every(row=>!row.preview));
+});
+
+test('decisions use the 30-minute review window without reinstating the 5-minute import lease', async t => {
+  const h=await setup(t);
+  const local={...snap.properties[0].data,_id:'507f1f77bcf86cd799439014',usuarioId:h.run.usuarioId,
+    source:'manual',referencia:'MANUAL-OTHER'};
+  const externalId=snap.properties[0].data.externalId;
+  let saved=null, duplicate=null, live=structuredClone(snap);
+  h.options.PropiedadModel={find:()=>q([local]),findOne:()=>q(null)};
+  h.options.DifferentDecisionModel={
+    find:()=>q(saved?[saved]:[]),init:async()=>{},
+    updateOne:async(filter,update)=>{saved={...filter,...update.$set};return {upsertedCount:1}},
+    deleteOne:async(filter)=>{if(!saved || +filter.reviewedAt!==+saved.reviewedAt)return {deletedCount:0};saved=null;return {deletedCount:1}}
+  };
+  h.options.DuplicateDecisionModel={find:()=>q([]),findOne:()=>q(duplicate),init:async()=>{},
+    updateOne:async(filter,update)=>{duplicate={...filter,...update.$set};return {upsertedCount:1}}};
+  h.options.loadDecisionSnapshot=async()=>({snapshot:live,fetchedAt:h.options.now().toISOString()});
+  const context={run:h.run,owner:h.run.usuarioId,delegation:h.delegation};
+  const reader=createInmowebRunReader(h.options);
+  h.advance(600000);
+  const dto=await h.review(externalId,'duplicates');
+  assert.equal(+new Date(dto.decisionReviewExpiresAt),h.initial+1800000);
+  assert.equal(dto.newImportEligible,false);
+  const candidate=dto.newReviews[0].candidates.find(c=>c.candidateId===local._id);
+  assert.ok(candidate);
+  const request={externalId,candidateId:local._id,evidenceHash:candidate.evidenceHash};
+  live.properties[0].data.precio+=1;
+  await assert.rejects(()=>reader.recordDifferent(context,request),{status:409});
+  assert.equal(saved,null);
+  live=structuredClone(snap);
+  assert.deepEqual(await reader.recordDifferent(context,request),{ok:true});
+  assert.ok(saved);
+  const undo={...request,reviewedAt:saved.reviewedAt.toISOString()};
+  h.advance(1799999);
+  assert.deepEqual(await reader.undoDifferent(context,undo),{ok:true});
+  assert.equal(saved,null);
+  assert.deepEqual(await reader.recordDuplicate(context,request),{ok:true});
+  assert.equal(duplicate.propiedadId,local._id);
+  await assert.rejects(()=>h.snapshots.get(h.args),{code:SNAPSHOT_REQUIRED});
+  h.advance(1800000);
+  await assert.rejects(()=>reader.recordDifferent(context,request),{status:409});
 });

@@ -223,7 +223,7 @@
   }
 
   let missingExpiryTimer, restoreExpiryTimer;
-  function renderizar(data, output, onEnroll, onApply, onImportNew, onConsult, onHideMissing, onConsultMissing, onRestore, onConsultRestore, reloadReview, refreshSimulation, loadPhoto, markDifferent, undoDifferent) {
+  function renderizar(data, output, onEnroll, onApply, onImportNew, onConsult, onHideMissing, onConsultMissing, onRestore, onConsultRestore, reloadReview, refreshSimulation, loadPhoto, markDifferent, undoDifferent, markDuplicate) {
     if (missingExpiryTimer !== undefined && typeof clearTimeout === "function") clearTimeout(missingExpiryTimer);
     if (restoreExpiryTimer !== undefined && typeof clearTimeout === "function") clearTimeout(restoreExpiryTimer);
     output.replaceChildren();
@@ -422,7 +422,7 @@
         }
         window.renderCrmNewCard?.(row, item, checkbox, status, data);
       }
-      if (inmoweb && item.type === "NEW") window.renderInmowebNewReview?.(row, data, item.externalId, reloadReview, undefined, loadPhoto, typeof markDifferent === "function" ? candidate => markDifferent(item.externalId, candidate) : undefined, typeof undoDifferent === "function" ? pair => undoDifferent(item.externalId, pair) : undefined);
+      if (inmoweb && item.type === "NEW") window.renderInmowebNewReview?.(row, data, item.externalId, reloadReview, typeof markDuplicate === "function" ? candidate => markDuplicate(item.externalId, candidate) : undefined, loadPhoto, typeof markDifferent === "function" ? candidate => markDifferent(item.externalId, candidate) : undefined, typeof undoDifferent === "function" ? pair => undoDifferent(item.externalId, pair) : undefined);
       if (canApply && item.type === "UPDATE" && item.blocked === false) {
         const checkbox = document.createElement("input");
         otherInputs.push(checkbox);
@@ -802,7 +802,9 @@
         (externalId, candidate) => api("POST", `runs/${data.runId}/review-different`,
           { externalId, candidateId: candidate.candidateId, evidenceHash: candidate.evidenceHash }),
         (externalId, pair) => api("POST", `runs/${data.runId}/undo-different`,
-          { externalId, candidateId: pair.candidateId, evidenceHash: pair.evidenceHash, reviewedAt: pair.reviewedAt }));
+          { externalId, candidateId: pair.candidateId, evidenceHash: pair.evidenceHash, reviewedAt: pair.reviewedAt }),
+        (externalId, candidate) => api("POST", `runs/${data.runId}/review-duplicate`,
+          { externalId, candidateId: candidate.candidateId, evidenceHash: candidate.evidenceHash }));
     }
     async function api(method, path, body) {
       const token = getToken();

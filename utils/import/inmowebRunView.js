@@ -20,7 +20,7 @@ const sameSource = (run, source, owner) => source?.activo === true && source.fee
 // Presentation only: never fetches a feed or acquires a lock, and never writes.
 // Import NEW remains the final authority for live ownership/plan/capacity/conflicts.
 export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, ImportSyncRunModel, DuplicateDecisionModel, DifferentDecisionModel, providerSnapshots,
-  now = () => new Date(), env = process.env, fetchPhoto }) {
+  now = () => new Date(), env = process.env, fetchPhoto, loadDecisionSnapshot }) {
   async function sourceFor(owner) {
     let query = ImportSourceModel.findOne({ usuarioId: owner, activo: true });
     if (query?.select) query = query.select("_id usuarioId feedType activo feedUrlHash");
@@ -152,6 +152,8 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
             newReviewDeadline(currentRun) === newReviewDeadline(run) && +now() < reviewUntil) {
           dto.newReviews = reviews;
           if (providerSnapshots.readNewReview) dto.newReviewExpiresAt = new Date(reviewUntil).toISOString();
+          if (reviewRequest.review === "duplicates" && loadDecisionSnapshot && DifferentDecisionModel)
+            dto.decisionReviewExpiresAt = new Date(reviewUntil).toISOString();
         }
       } catch { /* Unavailable review; no fallback fetch, mutation or import change. */ }
     }
@@ -229,50 +231,68 @@ export function createInmowebRunReader({ PropiedadModel, ImportSourceModel, Impo
     if (delegation) await delegation.assert(finalSource);
     return Array.isArray(images) && typeof images[request.index] === "string" ? { url: images[request.index] } : null;
   } });
-  async function changeDifferent({ run, owner, delegation }, request, undo = false) {
+  // Decisions are review metadata only. Never renew the import lease or change a listing.
+  async function changeDecision({ run, owner, delegation }, request, action) {
     const conflict = () => Object.assign(new Error("Revisión desactualizada"), { status: 409 });
-    if (!DifferentDecisionModel || !request) throw conflict();
+    const undo = action === "undo", duplicate = action === "duplicate";
+    const model = duplicate ? DuplicateDecisionModel : DifferentDecisionModel;
+    if (!model || !DifferentDecisionModel || !request || !loadDecisionSnapshot || !providerSnapshots.readNewReview) throw conflict();
     const source = await sourceFor(owner);
-    if (!sameSource(run, source, owner) || !reusable(run) || !(+now() < +new Date(run.expiresAt)) ||
-        ((run.actorAdminId || run.delegationId || delegation) && !matchesDelegatedRun(run, delegation))) throw conflict();
+    const validRun = (current, activeSource) => current && String(current._id) === String(run._id) &&
+      sameSource(current, activeSource, owner) && reusable(current) &&
+      (!(current.actorAdminId || current.delegationId || delegation) || matchesDelegatedRun(current, delegation)) &&
+      current.snapshotDigest === run.snapshotDigest && JSON.stringify(current.plan) === JSON.stringify(run.plan) &&
+      newReviewDeadline(current) === newReviewDeadline(run);
+    if (!validRun(run, source) || !(+now() < newReviewDeadline(run))) throw conflict();
     if (delegation) await delegation.assert(source);
-    // A write requires fresh import-window evidence; the longer window is read-only.
-    const dto = await evaluate(run, owner, source, delegation, { externalId: request.externalId, review: "duplicates" });
-    const review = dto.newReviews?.find(row => row.externalId === request.externalId);
-    const candidate = (undo ? review?.differentReviewed : review?.candidates)
-      ?.find(row => row.candidateId === request.candidateId);
-    if (!candidate || candidate.evidenceHash !== request.evidenceHash || (undo && candidate.reviewedAt !== request.reviewedAt) || dto.snapshotState !== "valid" ||
-        !dto.results.some(row => row.type === "NEW" && row.externalId === request.externalId) ||
-        !(+now() < +new Date(dto.snapshotExpiresAt))) throw conflict();
-    await DifferentDecisionModel.init();
+    const evidence = await providerSnapshots.readNewReview({ run, usuarioId: owner, source });
+    const until = Math.min(newReviewDeadline(run, evidence.fetchedAt), +new Date(evidence.reviewExpiresAt));
+    if (!(+now() < until) || !receivedNewSnapshotValid(evidence.snapshot) ||
+        snapshotDigest(evidence.snapshot) !== run.snapshotDigest) throw conflict();
+    const query = { externalId: request.externalId, review: "duplicates" };
+    const matches = reviews => {
+      const review = reviews.find(row => row.externalId === request.externalId);
+      const candidate = (undo ? review?.differentReviewed : review?.candidates)?.find(row => row.candidateId === request.candidateId);
+      return candidate && candidate.evidenceHash === request.evidenceHash && (!undo || candidate.reviewedAt === request.reviewedAt);
+    };
+    if (!matches(await readInmowebNewReviews(run, evidence.snapshot, PropiedadModel, query, DifferentDecisionModel))) throw conflict();
+    // Refresh transport only when the shared, source-scoped five-minute cache is stale.
+    // The returned data is used solely for decision validation, not bound to this run.
+    const live = await loadDecisionSnapshot({ owner, source, delegation });
+    if (!live || !receivedNewSnapshotValid(live.snapshot) || !(+now() >= +new Date(live.fetchedAt)) ||
+        !(+now() - +new Date(live.fetchedAt) < 300000) || !(+now() < until)) throw conflict();
+    if (!matches(await readInmowebNewReviews(run, live.snapshot, PropiedadModel, query, DifferentDecisionModel))) throw conflict();
+    // A previous import or reviewed duplicate must not be reclassified from an old NEW review.
+    const scope = { usuarioId: owner, importSourceId: source._id, sourceIdentityHash: source.feedUrlHash, externalId: request.externalId };
+    if (await PropiedadModel.findOne({ usuarioId: owner, importSourceId: source._id, source: "crm", externalId: request.externalId }).select("_id").lean()) throw conflict();
+    if (DuplicateDecisionModel && await DuplicateDecisionModel.findOne({ ...scope, active: true }).lean()) throw conflict();
+    await model.init();
     const finalSource = await sourceFor(owner);
-    if (!sameSource(run, finalSource, owner) || !(+now() < Math.min(+new Date(run.expiresAt), +new Date(dto.snapshotExpiresAt)))) throw conflict();
+    const current = await ImportSyncRunModel.findOne({ _id: run._id, usuarioId: owner }).select("+plan").lean();
+    if (!validRun(current, finalSource) || !(+now() < until) || !(+now() - +new Date(live.fetchedAt) < 300000)) throw conflict();
     if (delegation) await delegation.assert(finalSource);
+    if (!matches(await readInmowebNewReviews(run, live.snapshot, PropiedadModel, query, DifferentDecisionModel)) || !(+now() < until) || !(+now() - +new Date(live.fetchedAt) < 300000)) throw conflict();
     if (undo) {
-      const current = await ImportSyncRunModel.findOne({ _id: run._id, usuarioId: owner }).select("+plan").lean();
-      const currentSource = await sourceFor(owner);
-      if (!current || String(current._id) !== String(run._id) || !reusable(current) ||
-          !sameSource(current, currentSource, owner) ||
-          ((current.actorAdminId || current.delegationId || delegation) && !matchesDelegatedRun(current, delegation)) ||
-          current.snapshotDigest !== run.snapshotDigest || JSON.stringify(current.plan) !== JSON.stringify(run.plan) ||
-          !(+now() < Math.min(+new Date(current.expiresAt), +new Date(dto.snapshotExpiresAt)))) throw conflict();
-      if (delegation) await delegation.assert(currentSource);
-      // Do not remove a replacement decision written after this operator read it.
-      if (!await undoDifferentPair(DifferentDecisionModel, {
-        usuarioId: owner, importSourceId: finalSource._id, sourceIdentityHash: finalSource.feedUrlHash
-      }, request)) throw conflict();
-      return { ok: true };
+      if (!await undoDifferentPair(model, scope, request)) throw conflict();
+    } else if (duplicate) {
+      // Existing duplicate-review semantics; do not overwrite a concurrent active decision.
+      const result = await model.updateOne({ usuarioId: owner, importSourceId: source._id, externalId: request.externalId,
+        $or: [{ active: false }, { sourceIdentityHash: { $ne: source.feedUrlHash } }] },
+        { $set: { propiedadId: request.candidateId, reviewedBy: delegation?.actorAdminId || owner,
+          reviewedAt: now(), sourceIdentityHash: source.feedUrlHash, active: true } }, { upsert: true, runValidators: true });
+      if (!(result.matchedCount || result.upsertedCount)) throw conflict();
+    } else {
+      await model.updateOne({ ...scope, propiedadId: request.candidateId },
+        { $set: { evidenceHash: request.evidenceHash, reviewedBy: delegation?.actorAdminId || owner, reviewedAt: now() } },
+        { upsert: true, runValidators: true });
     }
-    await DifferentDecisionModel.updateOne({ usuarioId: owner, importSourceId: finalSource._id,
-      sourceIdentityHash: finalSource.feedUrlHash, externalId: request.externalId, propiedadId: request.candidateId },
-      { $set: { evidenceHash: candidate.evidenceHash, reviewedBy: delegation?.actorAdminId || owner, reviewedAt: now() } },
-      { upsert: true, runValidators: true });
     return { ok: true };
   }
   return {
     evaluate, photo,
-    recordDifferent: (context, request) => changeDifferent(context, request),
-    undoDifferent: (context, request) => changeDifferent(context, request, true),
+    recordDifferent: (context, request) => changeDecision(context, request, "different"),
+    undoDifferent: (context, request) => changeDecision(context, request, "undo"),
+    recordDuplicate: (context, request) => changeDecision(context, request, "duplicate"),
     async byId(id, owner, delegation) {
       let query = ImportSyncRunModel.findOne({ _id: id, usuarioId: owner });
       if (query?.select) query = query.select("+plan");

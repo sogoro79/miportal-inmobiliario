@@ -132,7 +132,7 @@
       if (run.feedType === "inmoweb") window.renderInmowebNewReview?.(card, run, row.externalId,
         review => api("runs/" + run.runId + (review ? "?" + new URLSearchParams(review) : "")),
         candidate => api("runs/" + run.runId + "/review-duplicate", "POST",
-          { externalId: row.externalId, propiedadId: candidate.candidateId }),
+          { externalId: row.externalId, candidateId: candidate.candidateId, evidenceHash: candidate.evidenceHash }),
         request => window.fetchCrmReviewPhoto(`/api/crm-import/admin/users/${encodeURIComponent(userId)}/runs/${encodeURIComponent(run.runId)}/review-photo?` + new URLSearchParams(request), adminToken),
         candidate => api("runs/" + run.runId + "/review-different", "POST",
           { externalId: row.externalId, candidateId: candidate.candidateId, evidenceHash: candidate.evidenceHash }),

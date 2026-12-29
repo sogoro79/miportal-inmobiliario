@@ -316,6 +316,9 @@ test("photo preview is bound to the exact candidate, source, owner and review wi
 test("different decisions suppress only the exact unchanged pair and never change import eligibility", async () => {
   const first = "507f1f77bcf86cd799439095", second = "507f1f77bcf86cd799439096";
   const h = setup({ portfolio: [{ ...data, _id: first, usuarioId: owner }, { ...data, _id: second, usuarioId: owner }] });
+  h.model.findOne=()=>q(null);
+  h.options.providerSnapshots.readNewReview=async()=>({...h.evidence,reviewExpiresAt:new Date(+h.evidence.fetchedAt+1800000)});
+  h.options.loadDecisionSnapshot=async()=>({snapshot:h.evidence.snapshot,fetchedAt:h.options.now()});
   const stored = [];
   h.options.DifferentDecisionModel = {
     async init() {},
@@ -346,6 +349,9 @@ test("different decisions suppress only the exact unchanged pair and never chang
 test("undo restores the exact active candidate, not other decisions or properties", async () => {
   const first = "507f1f77bcf86cd799439095", second = "507f1f77bcf86cd799439096";
   const h = setup({ portfolio: [{ ...data, _id: first, usuarioId: owner }, { ...data, _id: second, usuarioId: owner }] });
+  h.model.findOne=()=>q(null);
+  h.options.providerSnapshots.readNewReview=async()=>({...h.evidence,reviewExpiresAt:new Date(+h.evidence.fetchedAt+1800000)});
+  h.options.loadDecisionSnapshot=async()=>({snapshot:h.evidence.snapshot,fetchedAt:h.options.now()});
   const stored = [];
   h.options.DifferentDecisionModel = {
     async init() {},
@@ -379,7 +385,7 @@ test("undo restores the exact active candidate, not other decisions or propertie
   assert.deepEqual(h.properties, before);
   await assert.rejects(() => reader.undoDifferent(context, request), { status: 409 });
   const remaining = after.newReviews[0].differentReviewed[0];
-  h.advance(300001);
+  h.advance(1800000);
   await assert.rejects(() => reader.undoDifferent(context, { externalId: data.externalId, candidateId: second,
     evidenceHash: remaining.evidenceHash, reviewedAt: remaining.reviewedAt }), { status: 409 });
   assert.equal(stored.length, 1);
