@@ -18,6 +18,7 @@ import ImportSyncRun from "../models/ImportSyncRun.js";
 import InmowebDuplicateDecision from "../models/InmowebDuplicateDecision.js";
 import { createSelectedImporter, feedHash, validateImportProperty, ImportError } from "../utils/import/selectedImport.js";
 import { requireAuth } from "../middleware/auth.js";
+import { requireCrmAccess } from "../middleware/crmAccess.js";
 import { securityRateLimits } from "../utils/security.js";
 import {
   DEFAULT_MAX_PREVIEW_PROPERTIES,
@@ -153,6 +154,11 @@ export function createCrmImportRouter({
     simulationLimits: [userRateLimitMiddleware, rateLimitMiddleware],
     importLimits: [newImportUserRateLimitMiddleware, newImportRateLimitMiddleware] }));
 
+  // All self-service CRM routes, including XML analysis/import, require the
+  // same account eligibility as the profile. Delegated admin routes above
+  // retain their independent requireAdmin and delegation checks.
+  router.use(requireAuth, requireCrmAccess);
+
   function sourceError(res, error) {
     const code = ["SYNC_SOURCE_BUSY", "SYNC_SOURCE_URL_MISMATCH"].includes(error?.code) ? error.code : safeSimulationCode(error);
     console.warn("[CRM Sync Source]", { code });
@@ -163,20 +169,20 @@ export function createCrmImportRouter({
     return res.status(["SYNC_SOURCE_NOT_CONFIGURED", "SYNC_SOURCE_BUSY", "SYNC_SOURCE_URL_MISMATCH"].includes(code) ? 409 : code === "FEED_TIMEOUT" ? 504 : code === "SYNC_RUN_FAILED" ? 500 : 400).json({ code, error: message });
   }
 
-  router.get("/sync/source", requireAuth, async (req, res) => {
+  router.get("/sync/source", async (req, res) => {
     if (Object.keys(req.query || {}).length) return res.status(400).json({ error: "No se permite indicar una fuente o propietario." });
     try { return res.json(await sourceManager.get(req.user.id)); }
     catch (error) { return sourceError(res, error); }
   });
 
-  router.put("/sync/source", requireAuth, userRateLimitMiddleware, rateLimitMiddleware, async (req, res) => {
+  router.put("/sync/source", userRateLimitMiddleware, rateLimitMiddleware, async (req, res) => {
     const parsed = analyzeSchema.extend({ feedType: z.enum(["generic_xml", "inmoweb"]).optional() }).safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ error: "Indica solamente una URL pública de feed válida." });
     try { return res.json(await sourceManager.configure(req.user.id, parsed.data.feedUrl, parsed.data.feedType || "generic_xml")); }
     catch (error) { return sourceError(res, error); }
   });
 
-  router.post("/sync/simulate", requireAuth, userRateLimitMiddleware, rateLimitMiddleware, async (req, res) => {
+  router.post("/sync/simulate", userRateLimitMiddleware, rateLimitMiddleware, async (req, res) => {
     const parsed = z.object({ importSourceId: z.string().regex(/^[a-fA-F0-9]{24}$/) }).strict().safeParse(req.body || {});
     if (!parsed.success) return res.status(400).json({ error: "Indica solamente una fuente CRM válida." });
     try {
@@ -194,7 +200,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/sync/apply", requireAuth, applyUserRateLimitMiddleware, applyRateLimitMiddleware, async (req, res) => {
+  router.post("/sync/apply", applyUserRateLimitMiddleware, applyRateLimitMiddleware, async (req, res) => {
     const parsed = z.object({ runId: z.string().regex(/^[a-fA-F0-9]{24}$/),
       externalIds: z.array(z.string().trim().min(1).max(200)).min(1).max(10)
         .refine(values => new Set(values).size === values.length)
@@ -218,7 +224,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/sync/import-new", requireAuth, newImportUserRateLimitMiddleware, newImportRateLimitMiddleware, async (req, res) => {
+  router.post("/sync/import-new", newImportUserRateLimitMiddleware, newImportRateLimitMiddleware, async (req, res) => {
     const parsed = z.object({ runId: z.string().regex(/^[a-fA-F0-9]{24}$/),
       externalIds: z.array(z.string().trim().min(1).max(200)
         .refine(value => !/https?:\/\/|[<>&?=\u0000-\u001f]/i.test(value)))
@@ -241,7 +247,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/sync/hide-missing", requireAuth, hideMissingUserRateLimitMiddleware, hideMissingRateLimitMiddleware, async (req, res) => {
+  router.post("/sync/hide-missing", hideMissingUserRateLimitMiddleware, hideMissingRateLimitMiddleware, async (req, res) => {
     const parsed = z.object({ runId: z.string().regex(/^[a-fA-F0-9]{24}$/),
       externalIds: z.array(z.string().trim().min(1).max(200)
         .refine(value => !/https?:\/\/|[<>&?=\u0000-\u001f]/i.test(value)))
@@ -263,7 +269,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/sync/restore-reappeared", requireAuth, restoreUserRateLimitMiddleware, restoreRateLimitMiddleware, async (req, res) => {
+  router.post("/sync/restore-reappeared", restoreUserRateLimitMiddleware, restoreRateLimitMiddleware, async (req, res) => {
     const parsed = z.object({ runId: z.string().regex(/^[a-fA-F0-9]{24}$/),
       externalIds: z.array(z.string().refine(validRestoreExternalId)).min(1).max(10)
         .refine(values => new Set(values).size === values.length)
@@ -286,7 +292,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/sync/enroll", requireAuth, userRateLimitMiddleware, rateLimitMiddleware, async (req, res) => {
+  router.post("/sync/enroll", userRateLimitMiddleware, rateLimitMiddleware, async (req, res) => {
     const parsed = z.object({ importSourceId: z.string().regex(/^[a-fA-F0-9]{24}$/),
       externalIds: z.array(z.string().trim().min(1).max(200)).min(1).max(10)
         .refine(values => new Set(values).size === values.length)
@@ -307,14 +313,14 @@ export function createCrmImportRouter({
     }
   });
 
-  router.get("/sync/latest-run", requireAuth, async (req, res) => {
+  router.get("/sync/latest-run", async (req, res) => {
     res.set("Cache-Control", "no-store");
     if (Object.keys(req.query || {}).length) return res.status(400).json({ error: "No se permite indicar una fuente o propietario." });
     try { return res.json({ run: await runReader.latest(req.user.id) }); }
     catch { return res.status(503).json({ error: "No se pudo recuperar la revisión anterior. Inténtalo más tarde." }); }
   });
 
-  router.post("/sync/runs/:id/review-different", requireAuth, securityRateLimits.crmReviewDecisionByUser, securityRateLimits.crmReviewDecision, async (req, res) => {
+  router.post("/sync/runs/:id/review-different", securityRateLimits.crmReviewDecisionByUser, securityRateLimits.crmReviewDecision, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const request = parseDifferentDecision(req.body);
     if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || !request || Object.keys(req.query || {}).length)
@@ -329,7 +335,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/sync/runs/:id/review-duplicate", requireAuth, securityRateLimits.crmReviewDecisionByUser, securityRateLimits.crmReviewDecision, async (req, res) => {
+  router.post("/sync/runs/:id/review-duplicate", securityRateLimits.crmReviewDecisionByUser, securityRateLimits.crmReviewDecision, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const request = parseDifferentDecision(req.body);
     if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || !request || Object.keys(req.query || {}).length)
@@ -344,7 +350,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/sync/runs/:id/undo-different", requireAuth, securityRateLimits.crmReviewDecisionByUser, securityRateLimits.crmReviewDecision, async (req, res) => {
+  router.post("/sync/runs/:id/undo-different", securityRateLimits.crmReviewDecisionByUser, securityRateLimits.crmReviewDecision, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const request = parseUndoDifferentDecision(req.body);
     if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || !request || Object.keys(req.query || {}).length)
@@ -359,7 +365,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.get("/sync/runs/:id/review-photo", requireAuth, securityRateLimits.crmReviewPhotoByUser, securityRateLimits.crmReviewPhoto, async (req, res) => {
+  router.get("/sync/runs/:id/review-photo", securityRateLimits.crmReviewPhotoByUser, securityRateLimits.crmReviewPhoto, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const request = parsePhotoReviewQuery(req.query);
     if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || !request) return res.status(400).json({ error: "Solicitud no válida." });
@@ -372,7 +378,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.get("/sync/runs/:id", requireAuth, async (req, res) => {
+  router.get("/sync/runs/:id", async (req, res) => {
     if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || parseNewReviewQuery(req.query) === null) {
       return res.status(400).json({ error: "Indica solamente una simulación válida." });
     }
@@ -389,7 +395,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/import", requireAuth, importUserRateLimitMiddleware, importRateLimitMiddleware, async (req, res) => {
+  router.post("/import", importUserRateLimitMiddleware, importRateLimitMiddleware, async (req, res) => {
     if (req.body && ("ownerId" in req.body || "usuarioId" in req.body)) {
       return res.status(400).json({ error: "No se permite indicar propietario en la importación." });
     }
@@ -414,7 +420,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/analyze", requireAuth, userRateLimitMiddleware, rateLimitMiddleware, async (req, res) => {
+  router.post("/analyze", userRateLimitMiddleware, rateLimitMiddleware, async (req, res) => {
     if (req.body && ("ownerId" in req.body || "usuarioId" in req.body)) {
       return res.status(400).json({ error: "No se permite indicar propietario en el análisis." });
     }
