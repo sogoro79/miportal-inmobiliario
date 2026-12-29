@@ -321,7 +321,7 @@ function http(app, body, auth = true) {
 }
 test("HTTP apply authenticates, strictly validates body and uses only req.user.id", async () => {
   const old = Usuario.findById, secret = process.env.JWT_SECRET;
-  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true });
+  process.env.JWT_SECRET = "test"; Usuario.findById = async () => ({ _id: U, activo: true, tipoProfesional: "inmobiliaria" });
   const h = await ready(), app = express(), pass = (req, res, next) => next(); app.use(express.json());
   app.use("/api/crm-import", createCrmImportRouter({ ...h.dependencies, applySync: h.apply,
     applyRateLimitMiddleware: pass, applyUserRateLimitMiddleware: pass }));
