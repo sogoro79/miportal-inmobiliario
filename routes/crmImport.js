@@ -148,6 +148,7 @@ export function createCrmImportRouter({
 
   router.use("/admin/users/:userId", createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantModel,
     PropiedadModel, DuplicateDecisionModel, ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runInmowebChange, runReader,
+    decisionLimits: [securityRateLimits.crmReviewDecisionByUser, securityRateLimits.crmReviewDecision],
     photoLimits: [securityRateLimits.crmReviewPhotoByUser, securityRateLimits.crmReviewPhoto],
     simulationLimits: [userRateLimitMiddleware, rateLimitMiddleware],
     importLimits: [newImportUserRateLimitMiddleware, newImportRateLimitMiddleware] }));
@@ -313,7 +314,7 @@ export function createCrmImportRouter({
     catch { return res.status(503).json({ error: "No se pudo recuperar la revisión anterior. Inténtalo más tarde." }); }
   });
 
-  router.post("/sync/runs/:id/review-different", requireAuth, securityRateLimits.crmSyncApplyByUser, securityRateLimits.crmSyncApply, async (req, res) => {
+  router.post("/sync/runs/:id/review-different", requireAuth, securityRateLimits.crmReviewDecisionByUser, securityRateLimits.crmReviewDecision, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const request = parseDifferentDecision(req.body);
     if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || !request || Object.keys(req.query || {}).length)
@@ -328,7 +329,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/sync/runs/:id/review-duplicate", requireAuth, securityRateLimits.crmSyncApplyByUser, securityRateLimits.crmSyncApply, async (req, res) => {
+  router.post("/sync/runs/:id/review-duplicate", requireAuth, securityRateLimits.crmReviewDecisionByUser, securityRateLimits.crmReviewDecision, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const request = parseDifferentDecision(req.body);
     if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || !request || Object.keys(req.query || {}).length)
@@ -343,7 +344,7 @@ export function createCrmImportRouter({
     }
   });
 
-  router.post("/sync/runs/:id/undo-different", requireAuth, securityRateLimits.crmSyncApplyByUser, securityRateLimits.crmSyncApply, async (req, res) => {
+  router.post("/sync/runs/:id/undo-different", requireAuth, securityRateLimits.crmReviewDecisionByUser, securityRateLimits.crmReviewDecision, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const request = parseUndoDifferentDecision(req.body);
     if (!/^[a-fA-F0-9]{24}$/.test(req.params.id) || !request || Object.keys(req.query || {}).length)

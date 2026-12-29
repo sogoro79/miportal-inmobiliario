@@ -71,7 +71,7 @@ export function delegatedContext({ actorAdminId, expiresAt, userId, grant, Usuar
 }
 
 export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantModel, PropiedadModel, DuplicateDecisionModel,
-  ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runInmowebChange, runReader, simulationLimits, importLimits, photoLimits = [] }) {
+  ImportSyncRunModel, sourceManager, runSimulation, runNewImport, runInmowebChange, runReader, simulationLimits, importLimits, photoLimits = [], decisionLimits = [] }) {
   const router = express.Router({ mergeParams: true });
   router.use(requireAdmin);
   router.use((req, res, next) => {
@@ -199,7 +199,7 @@ export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantMod
     await delegation.assert(source);
     res.json(await runReader.byId(result.runId, userId, delegation));
   }));
-  router.post("/runs/:runId/review-different", ...importLimits, handle(async (req, res) => {
+  router.post("/runs/:runId/review-different", ...decisionLimits, handle(async (req, res) => {
     const request = parseDifferentDecision(req.body);
     if (!id.safeParse(req.params.runId).success || !request || Object.keys(req.query || {}).length) return res.status(400).json({ error: "Solicitud no válida." });
     const { userId, source, delegation } = await permitted(req);
@@ -208,7 +208,7 @@ export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantMod
     if (!run) return res.status(404).json({ error: "Revisión no disponible." });
     res.json(await runReader.recordDifferent({ run, owner: userId, delegation }, request));
   }));
-  router.post("/runs/:runId/undo-different", ...importLimits, handle(async (req, res) => {
+  router.post("/runs/:runId/undo-different", ...decisionLimits, handle(async (req, res) => {
     const request = parseUndoDifferentDecision(req.body);
     if (!id.safeParse(req.params.runId).success || !request || Object.keys(req.query || {}).length) return res.status(400).json({ error: "Solicitud no válida." });
     const { userId, source, delegation } = await permitted(req);
@@ -217,7 +217,7 @@ export function createAdminCrmRouter({ UsuarioModel, ImportSourceModel, GrantMod
     if (!run) return res.status(404).json({ error: "Revisión no disponible." });
     res.json(await runReader.undoDifferent({ run, owner: userId, delegation }, request));
   }));
-  router.post("/runs/:runId/review-duplicate", ...importLimits, handle(async (req, res) => {
+  router.post("/runs/:runId/review-duplicate", ...decisionLimits, handle(async (req, res) => {
     const request = parseDifferentDecision(req.body);
     if (!id.safeParse(req.params.runId).success || !request) return res.status(400).json({ error: "Solicitud no válida." });
     const { userId, source, delegation } = await permitted(req);

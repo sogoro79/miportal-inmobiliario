@@ -30,17 +30,17 @@ test("shared candidate UI isolates candidates, displays real values and requires
   const window={}, marks=[]; let confirmed=false;
   vm.runInNewContext(fs.readFileSync(new URL("../public/js/inmoweb-comparison.js",import.meta.url),"utf8"),
     {window,document:{createElement:element},setTimeout(){},confirm(){return confirmed;}});
-  const candidates = ["one","two"].map(candidateId=>({candidateId,reference:candidateId,title:"Existing " + candidateId,
+  const candidates = ["one","two"].map(candidateId=>({candidateId,evidenceHash:"a".repeat(64),reference:candidateId,title:"Existing " + candidateId,
     score:34,evidence:["mismo precio"],contradictions:["Piscina diferente"],
     comparison: [{field:"precio",crm:2000,home:1700,state:"different"},
       {field:"terraza",crm:false,home:false,state:"same"},
       {field:"garaje",crm:null,home:false,state:"unknown"}]}));
-  const run = { runId:"run",newReviewExpiresAt:new Date(Date.now()+60000).toISOString(),
+  const run = { runId:"run",newReviewExpiresAt:new Date(Date.now()+60000).toISOString(),decisionReviewExpiresAt:new Date(Date.now()+60000).toISOString(),
     newReviews:[{externalId:"A",fields:{referencia:"CH911"},candidates}] };
   const flatten=n=>[n,...n.children.flatMap(flatten)];
   for (const admin of [false,true]) {
     const root=element("div");
-    window.renderInmowebNewReview(root,run,"A",async()=>run,admin?async c=>marks.push(c.candidateId):undefined);
+    window.renderInmowebNewReview(root,run,"A",async()=>run,admin?async c=>{marks.push(c.candidateId);return {ok:true}}:undefined);
     await flatten(root).find(n=>n.textContent==="Revisar posibles duplicados").onclick();
     const cards=flatten(root).filter(n=>n.className==="crm-duplicate-card");
     assert.equal(cards.length,2);
